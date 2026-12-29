@@ -1,13 +1,14 @@
 # Feature Matrix & Mainline Comparison (`r8q` / `SamsungCamera 17.0.00.43`)
 
-## 1. Active in `v0.6-test` (`122` entries in `module/files/extra_features.xml`)
+## 1. Active in `v0.6-test` (`123` entries in `module/files/extra_features.xml`)
 
 ### High-Speed & Pro Telephoto
 | Flag | Status | Notes |
 | :--- | :--- | :--- |
 | `SUPPORT_BACK_TELE_PRO` | Verified | Works with `com.qti.chi.override.so` patch (`e5c22d29...`): Pro Photo `4032×3024` JPEGs (`1.5–2.3 MB`) and Pro Video `4K30` (`30.02 fps`). |
-| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_120FPS` | Verified (dark room) | Selects stock `IMX555` `modeIndex:6` (`4032×2268 @ 120 fps`). 6 s `LOG` clip: `3840×2160`, `HEVC Main 10` (`yuv420p10le`, `BT.2020`), `82.66 Mbps`, `8.489 ms` median (`~117.8 fps`), `107.11 fps` steady avg. |
-| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_120FPS` | Verified | `1920×1080`, `HEVC Main 10` (`BT.2020`), `87.41 Mbps`, `115.63 fps` avg (`408` frames). |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_120FPS` | Verified | Selects stock `IMX555` `modeIndex:6` (`4032×2268 @ 120 fps`) in Video, Pro Video, and Slow Motion. Slow Motion (`20261230_031621.mp4`, `96.7 MB`, `14.18 s`): `HEVC Main`, `54.0 Mbps`, `1,563` frames, `8.489 ms` median (`~117.80 fps`), `114.73 fps` steady avg, `87/87` unique frames (`0` dups). Pro Video `LOG` (`20261230_031641.mp4`, `17.5 MB`): `HEVC Main 10` (`yuv420p10le`, `BT.2020`), `66.8 Mbps`, `8.489 ms` median, `108.92 fps` steady avg, `87/87` unique frames (`0` dups). |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` | Verified (Slow Motion) | Scoped to `supported-mode="slow_motion"` (excluded from `pro_video` because `Ld8/r;` omits `value=13` from `BACK_CAMCORDER_PRO_RESOLUTION`). Unlocks `FHD 240` (`1/8 speed slow motion`) alongside `UHD 120` & `FHD 120` in Slow Motion → Video size. Test clip (`20261230_031228.mp4`): `1920×1080` `HEVC Main`, `com.android.capture.fps=240.000000`, `OMX-VENC avg. fps 240.73–240.92`, `3,877` frames (`129.3 s` @ `30 fps` playback = `16.16 s` real capture), `0` adjacent duplicate frames across `t=20s` (`83/83`), `t=60s` (`83/83`), and `t=100s` (`84/84`); zero crashes. |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_120FPS` | Verified | Video, Pro Video, and Slow Motion. `1920×1080`, `HEVC Main 10` (`BT.2020`), `87.41 Mbps`, `115.63 fps` avg (`408` frames). |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X824_120FPS` | Loaded, untested | `legacy/0` advertises `1920×824@120`. |
 | `FRONT_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_120FPS` | Loaded, untested | `legacy/1` advertises `1920×1080@120`. |
 | `FRONT_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X824_120FPS` | Loaded, untested | `legacy/1` advertises `1920×824@120`. |
@@ -30,8 +31,8 @@
 | Flag(s) | Reason |
 | :--- | :--- |
 | `SUPPORT_PORTRAIT_SEAMLESS_ZOOM`, `SUPPORT_PORTRAIT_CROP_ZOOM_X2`, `SUPPORT_BOKEH_LENS_TYPE_CHANGE` | Routed Portrait Photo to `PortraitZoomPhotoMaker` → `SecDualBokehNode` (`v2`) `setEntryMode` `NullPointerException`. This ROM only registers `dual_bokeh.samsung.v1_1`. |
-| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1440`, `FRONT_..._1920X1440`, `BACK_/FRONT_..._3840X2880` | SamsungCamera `17.0.00.43` has no `3:4` / `4:3` video ratio toggle, and `1920X1440` (`value=13`) crashed Pro Video's `QuickSettingView` (`KeyCommandIdMap not contain key = BACK_CAMCORDER_PRO_RESOLUTION, value = 13`). |
-| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` | Exposed `240` in Pro Video (not Video), removed alongside the `KeyCommandIdMap` crash (`back_camcorder_pro_resolution=199`). Needs isolated re-test outside `KeyCommandIdMap` if desired. |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1440`, `FRONT_..._1920X1440`, `BACK_/FRONT_..._3840X2880` | SamsungCamera `17.0.00.43` has no `3:4` / `4:3` video ratio toggle. |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` (in `pro_video`) | `Ld8/r;` (`KeyCommandIdMap`) omits `value = 13` (`FHD_240`) from `BACK_CAMCORDER_PRO_RESOLUTION`, crashing Pro Video Quick Controls (`KeyCommandIdMap not contain key = BACK_CAMCORDER_PRO_RESOLUTION, value = 13`). Fixed by scoping `1920X1080_240FPS` to `supported-mode="slow_motion"`, where `BACK_CAMCORDER_SLOW_MOTION_RESOLUTION` maps `value = 13` → `BACK_SLOW_MOTION_RESOLUTION_FHD_240` (`429`). |
 | `SUPPORT_BACK_PORTRAIT_TELE_DUAL`, `SUPPORT_BACK_PORTRAIT_VIDEO_TELE_DUAL` | `Cam 21` caps JPEG at `2288×1080` without HAL patching; `HI847` (`Cam 52`) overflows `PDLIB` on `modeIndex:1` (`3264×1836`) in Portrait Video. |
 
 ---

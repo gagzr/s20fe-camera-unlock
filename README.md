@@ -2,14 +2,17 @@
 
 Unlocks hidden Stock Camera (`17.0.00.43`) and Camera Assistant (`5.0.00.7`) features on the **Galaxy S20 FE 5G (`r8q`, SM-G781B)** running One UI 9.x custom ROMs — **without modifying `SamsungCamera.apk`, `floating_feature.xml`, `/system`, or `/vendor` on disk**, and **without bundling any proprietary APK or vendor `.so` binaries**.
 
-> **Status:** Draft `v0.6-test` — tested live on Raito ROM (One UI 9.0 / Android 17, `SM-G781B`, KernelSU + SuSFS `OPEN_REDIRECT`).
+> **Status:** Pre-release `v0.6-test` — tested live on Raito ROM (One UI 9.0 / Android 17, `SM-G781B`, KernelSU + SuSFS `OPEN_REDIRECT`).
 
 ## Highlights
-- **Native `4K120` 10-bit `BT.2020` / `LOG` in Pro Video:** `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_120FPS` activates Samsung's stock `IMX555` **`modeIndex:6` (`4032×2268 @ 120 fps`)** readout with zero kernel or HAL patches.
-  - Verified clip (`65.4 MB`, `6.31 s`): `3840×2160` · `HEVC Main 10` (`yuv420p10le`, `bt2020` / `bt2020nc`) · `82.66 Mbps` · `494` frames · **`8.489 ms` median (`~117.8 fps`)**, `107.11 fps` steady avg (frame 0 stalled `1.7 s` at encoder init).
+- **Native `1080p240` (`1/8 speed slow motion`) in Slow Motion:** `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` (`supported-mode="slow_motion"`, keeping `pro_video` crash-free because `Ld8/r;` omits `value=13` from `BACK_CAMCORDER_PRO_RESOLUTION`) paired with `slow_motion` added to `1080p120` and `4K120` unlocks Slow Motion's **Video size** menu (`UHD | FHD` · `240 | 120`).
+  - Verified clip (`9.1 MB`, `3,877` frames): `1920×1080` · `HEVC Main` · `com.android.capture.fps=240.000000` · **`OMX-VENC avg. fps 240.73–240.92`** · `0` duplicate frames at `t=20s` (`83/83`), `t=60s` (`83/83`), and `t=100s` (`84/84`) playback.
+- **Native `4K120` (`UHD 120`) in Video, Pro Video (`10-bit BT.2020` / `LOG`), and Slow Motion:** `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_120FPS` activates Samsung's stock `IMX555` **`modeIndex:6` (`4032×2268 @ 120 fps`)** readout with zero kernel or HAL patches.
+  - Verified Slow Motion clip (`96.7 MB`, `14.18 s`): `3840×2160` · `HEVC Main` · `54.0 Mbps` · `1,563` frames · **`8.489 ms` median (`~117.80 fps`)**, **`114.73 fps` steady avg**, `87/87` unique frames (`0` dups).
+  - Verified Pro Video `LOG` clip (`17.5 MB`): `3840×2160` · `HEVC Main 10` (`yuv420p10le`, `bt2020` / `bt2020nc`) · `66.8 Mbps` · **`108.92 fps` steady avg**, `87/87` unique frames (`0` dups).
 - **Native `1080p120` 10-bit `LOG` in Pro Video:** verified `1920×1080` · `HEVC Main 10` (`BT.2020`) · `87.41 Mbps` · `115.63 fps` avg (`408` frames).
 - **3× Telephoto (`T`) in Pro Photo & Pro Video (`24` / `30 fps`):** pairs `SUPPORT_BACK_TELE_PRO=true` with an idempotent on-device `com.qti.chi.override.so` hex-patch (`service.sh`, also standalone in [`rom/patch_chi_tele_dyn.py`](rom/patch_chi_tele_dyn.py)) fixing `availableMinDigitalZoomList=3.0`, `"Special supported size"` (`4032×3024` JPEG on type 4), and `ANDROID_JPEG_MAX_SIZE=36440436`.
-- **`122` verified `camera-feature.xml` additions** (`Le5/d` booleans + high-speed maps): **Focus Peaking**, **LOG** toggle, **Video Zoom Rocker**, **Pro WB Tint**, **Pro AE Priority**, **Auto Framing**, **Motion Photo** (`Before and after shutter` / `VDIS` / `Best Face`), **Auto FPS**, **Dual Recording in Video**, **Shutter sound menu**, **Watermark**, **HEVC / High Bitrate**, **Night / Hyperlapse / Single Take / Portrait** software extras.
+- **`123` verified `camera-feature.xml` additions** (`Le5/d` booleans + high-speed maps): **Focus Peaking**, **LOG** toggle, **Video Zoom Rocker**, **Pro WB Tint**, **Pro AE Priority**, **Auto Framing**, **Motion Photo** (`Before and after shutter` / `VDIS` / `Best Face`), **Auto FPS**, **Dual Recording in Video**, **Shutter sound menu**, **Watermark**, **HEVC / High Bitrate**, **Night / Hyperlapse / Single Take / Portrait** software extras.
 - **Camera Assistant unlocks:** `Zoom shortcuts (2x, 10x)`, `Auto zoom in Flex mode`, `Auto lens switching`, `Touch AF/AE in Pro video mode`, `Focus peaking in Pro modes`, `Presets in Pro mode`, `Camera timeout`, `Customise indicators`, `DOF adapter correction`, `Anamorphic lens correction`, `TILTA wireless lens controller`, `Quick tap shutter`, `Timer multi-photo options`, `Audio monitoring`.
 - **Optional 360° Horizon Lock:** C wrapper source included at [`src/hlock_v10.c`](src/hlock_v10.c) (`super_only=1` via [`module/files/hlock.conf`](module/files/hlock.conf)). Pure-script builds omit the compiled `.so` and automatically skip mounting it (and omit `SUPPORT_SUPER_STEADY_HORIZONTAL_LOCK`) unless you compile and place `files/libvdis_interface.so`.
 
@@ -28,9 +31,9 @@ Unlocks hidden Stock Camera (`17.0.00.43`) and Camera Assistant (`5.0.00.7`) fea
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/video-ratio.png" width="160" alt="Video ratio menu" /> | <img src="docs/screenshots/pro-video-ratio.png" width="160" alt="Pro Video ratio menu" /> | <img src="docs/screenshots/night.png" width="160" alt="Night mode" /> | <img src="docs/screenshots/portrait-video.png" width="160" alt="Portrait Video mode" /> | <img src="docs/screenshots/hyperlapse.png" width="160" alt="Hyperlapse mode" /> |
 
-| Single Take | Food | Panorama | Dual Recording |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/single-take.png" width="160" alt="Single Take mode" /> | <img src="docs/screenshots/food.png" width="160" alt="Food mode" /> | <img src="docs/screenshots/panorama.png" width="160" alt="Panorama mode" /> | <img src="docs/screenshots/dual-recording.png" width="160" alt="Dual Recording mode" /> |
+| Single Take | Food | Panorama | Dual Recording | Slow Motion (`FHD 240`) |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/single-take.png" width="160" alt="Single Take mode" /> | <img src="docs/screenshots/food.png" width="160" alt="Food mode" /> | <img src="docs/screenshots/panorama.png" width="160" alt="Panorama mode" /> | <img src="docs/screenshots/dual-recording.png" width="160" alt="Dual Recording mode" /> | <img src="docs/screenshots/slow-motion-fhd240.png" width="160" alt="Slow Motion FHD 240 menu" /> |
 
 ### Camera Settings & Camera Assistant
 | Settings (Top) | Settings (Bottom) | Photo Format | Motion Photos |
@@ -48,7 +51,7 @@ Unlocks hidden Stock Camera (`17.0.00.43`) and Camera Assistant (`5.0.00.7`) fea
 
 ## Install & Revert
 1. Rooted **Galaxy S20 FE 5G (`r8q`)** on One UI 9.x (KernelSU / BakaSU / ReSukiSU with SuSFS `OPEN_REDIRECT` recommended).
-2. Build the module zip locally (or use a release zip once published):
+2. Build the module zip locally (or download it from the **Releases** page):
    ```bash
    python3 scripts/build_module.py
    ```
