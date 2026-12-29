@@ -1,18 +1,27 @@
 # Feature Matrix & Mainline Comparison (`r8q` / `SamsungCamera 17.0.00.43`)
 
-## 1. Active in `v0.6-test` (`123` entries in `module/files/extra_features.xml`)
+## 1. Active in `v0.7-test` (`125` entries in `module/files/extra_features.xml`; `124` in pure-script builds)
 
-### High-Speed & Pro Telephoto
+### High-Speed, Pro Telephoto & Portrait `3×`
 | Flag | Status | Notes |
 | :--- | :--- | :--- |
-| `SUPPORT_BACK_TELE_PRO` | Verified | Works with `com.qti.chi.override.so` patch (`e5c22d29...`): Pro Photo `4032×3024` JPEGs (`1.5–2.3 MB`) and Pro Video `4K30` (`30.02 fps`). |
-| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_120FPS` | Verified | Selects stock `IMX555` `modeIndex:6` (`4032×2268 @ 120 fps`) in Video, Pro Video, and Slow Motion. Slow Motion (`20261230_031621.mp4`, `96.7 MB`, `14.18 s`): `HEVC Main`, `54.0 Mbps`, `1,563` frames, `8.489 ms` median (`~117.80 fps`), `114.73 fps` steady avg, `87/87` unique frames (`0` dups). Pro Video `LOG` (`20261230_031641.mp4`, `17.5 MB`): `HEVC Main 10` (`yuv420p10le`, `BT.2020`), `66.8 Mbps`, `8.489 ms` median, `108.92 fps` steady avg, `87/87` unique frames (`0` dups). |
+| `SUPPORT_BACK_TELE_PRO` | Verified | Works with `com.qti.chi.override.so` patch (`service.sh v4`): Pro Photo `4032×3024` JPEGs (`1.5–2.3 MB`) and Pro Video `4K30` (`30.02 fps`). |
+| `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE` + `SUPPORT_BACK_DUAL_PORTRAIT` | Verified (UI & capture; dark-room bokeh untested) | Uses `DualBokehPhotoMaker` / `dual_bokeh.samsung.v1_1` (avoids crashing `PortraitZoomPhotoMaker` / `v2`). Paired with `service.sh v4`: **Portrait Photo `3×` (`Cam 21`)** shows `1 \| 3×`, `ARCSOFT_DUAL_CAMERA zoomRatio = 3.000000`, `4032×3024` JPEG (`1.89 MB`; dark room hit fallback `-28`). **Portrait Video `3×` (`Cam 52`)** uses `T3` (`FindBestSensorMode` `0x1604F4`, `HI847 modeIndex:1 → 0`, `3264×2448`), recorded `1920×1080` `HEVC` (`102` frames, `29.7 fps`, zero crash; dark desk `120 KB`). |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_120FPS` | Verified | Selects stock `IMX555` `modeIndex:6` (`4032×2268 @ 120 fps`) in Video, Pro Video, and Slow Motion. Slow Motion (`20261230_031621.mp4`, `96.7 MB`, `14.18 s`): `HEVC Main`, `54.0 Mbps`, `1,563` frames, `8.489 ms` median (`~117.80 fps`), `114.73 fps` steady avg, `87/87` unique frames (`0` dups). Pro Video `10-bit` (`20261230_031641.mp4`, `17.5 MB`): `HEVC Main 10` (`yuv420p10le`, `BT.2020`), `66.8 Mbps`, `8.489 ms` median, `108.92 fps` steady avg, `87/87` unique frames (`0` dups). |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` | Verified (Slow Motion) | Scoped to `supported-mode="slow_motion"` (excluded from `pro_video` because `Ld8/r;` omits `value=13` from `BACK_CAMCORDER_PRO_RESOLUTION`). Unlocks `FHD 240` (`1/8 speed slow motion`) alongside `UHD 120` & `FHD 120` in Slow Motion → Video size. Test clip (`20261230_031228.mp4`): `1920×1080` `HEVC Main`, `com.android.capture.fps=240.000000`, `OMX-VENC avg. fps 240.73–240.92`, `3,877` frames (`129.3 s` @ `30 fps` playback = `16.16 s` real capture), `0` adjacent duplicate frames across `t=20s` (`83/83`), `t=60s` (`83/83`), and `t=100s` (`84/84`); zero crashes. |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_120FPS` | Verified | Video, Pro Video, and Slow Motion. `1920×1080`, `HEVC Main 10` (`BT.2020`), `87.41 Mbps`, `115.63 fps` avg (`408` frames). |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X824_120FPS` | Loaded, untested | `legacy/0` advertises `1920×824@120`. |
 | `FRONT_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_120FPS` | Loaded, untested | `legacy/1` advertises `1920×1080@120`. |
 | `FRONT_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X824_120FPS` | Loaded, untested | `legacy/1` advertises `1920×824@120`. |
-| `SUPPORT_SUPER_STEADY_HORIZONTAL_LOCK` | Optional | Auto-omitted in pure-script builds when `files/libvdis_interface.so` (built from `src/hlock_v10.c`) is absent. `hlock_v10` works with `super_only=1` but still exhibits yaw/pitch shake. |
+| `SUPPORT_SUPER_STEADY_HORIZONTAL_LOCK` | Optional (`src/hlock_v10.c`) | Auto-omitted in pure-script builds when `files/libvdis_interface.so` is absent. Updated in `v0.7-test` with a bounds-checked 4-BIG-core NEON `NV12 → P010` bypass fixing `FHD60` & `UHD30` `LOG + VDIS=1` split-screen/green bands (`60.01 fps` / `29.83 fps`, `3–11.4 ms` copy); Horizon Lock itself (`super_only=1`) still exhibits yaw/pitch shake. |
+
+### `LOG` Video Behavior Matrix (`v0.7-test`)
+| Mode | `VDIS=0` | `VDIS=1` (stock shim) | `VDIS=1` (`v0.7-test` `src/hlock_v10.c` shim) |
+| :--- | :--- | :--- | :--- |
+| `FHD60 LOG` | Clean flat Log (`Main 10`, `yuv420p10le`, `bt2020nc`, `53.6 Mbps`) | Split-screen doubled (`x=960` cut, `dx=1152` repeat) | Clean (`60.01 fps`, `56.74 Mbps`, zero seam; 8-bit `NV12` input → `P010` bypass, OIS only) |
+| `UHD30 LOG` | Clean flat Log (`Main 10`, `yuv420p10le`, `bt2020nc`, `96.1 Mbps`) | Split-screen doubled (`x=1920` cut, `dx=2304` repeat) | Clean (`29.83 fps`, `95.65 Mbps`, zero seam; 8-bit `NV12` input → `P010` bypass, OIS only) |
+| `UHD60 LOG` | **Broken:** solid dark green (`yuv420p`, `149.6 kbps`, `hdr10="true"` ruled out) | **Broken:** solid dark green (`yuv420p`, `146.5 kbps`) | **Broken:** solid dark green (bypasses VDIS; HAL/encoder failure) |
+| `UHD120` / `FHD120 LOG` | `Main 10` `yuv420p10le` `bt2020nc`, **not flat Log** (`std=72–78`, `p5=0`) | N/A (`vdis="false"`) | N/A (`vdis="false"`) |
 
 ### `Le5/d` Boolean Flags Enabled in `extra_features.xml`
 - **Focus Peaking & Pro / Video tools:** `SUPPORT_FOCUS_PEAKING`, `SUPPORT_PRO_VIDEO_FOCUS_PEAKING`, `SUPPORT_VIDEO_MODE_ZOOM_ROCKER`, `SUPPORT_PRO_WHITE_BALANCE_TINT`, `SUPPORT_PRO_AE_PRIORITY_MODE`, `SUPPORT_PRO_RAW_ONLY_PICTURE_FORMAT`, `SUPPORT_VIDEO_HIGH_BITRATE`, `SUPPORT_VIDEO_AUTO_FPS`, `SUPPORT_VIDEO_AUTO_FPS_OPTION`, `SUPPORT_HDR_VIDEOS_MENU`, `SUPPORT_HDR10_LABS_TAG`, `SUPPORT_DEFAULT_HEVC`, `SUPPORT_HEVC_HIERARCHICAL_B_ENCODING`, `SUPPORT_VIDEO_SAVING_LENS_INFO`, `SUPPORT_VIDEO_EMBEDDED_THUMBNAIL`, `SUPPORT_VIDEO_PALM_DETECTION`, `SUPPORT_VIDEO_FACE_RECT_UPDATE`, `SUPPORT_RECORDING_MULTI_MIC_ZOOM_FOCUS`, `SUPPORT_RECORDING_360_BT_MIC`, `SUPPORT_NEURAL_AUDIO_ZOOM`, `SUPPORT_OBJECT_TRACKING_AF`, `SUPPORT_SLOW_MOTION_AF_DURING_RECORDING`.
@@ -33,7 +42,7 @@
 | `SUPPORT_PORTRAIT_SEAMLESS_ZOOM`, `SUPPORT_PORTRAIT_CROP_ZOOM_X2`, `SUPPORT_BOKEH_LENS_TYPE_CHANGE` | Routed Portrait Photo to `PortraitZoomPhotoMaker` → `SecDualBokehNode` (`v2`) `setEntryMode` `NullPointerException`. This ROM only registers `dual_bokeh.samsung.v1_1`. |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1440`, `FRONT_..._1920X1440`, `BACK_/FRONT_..._3840X2880` | SamsungCamera `17.0.00.43` has no `3:4` / `4:3` video ratio toggle. |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` (in `pro_video`) | `Ld8/r;` (`KeyCommandIdMap`) omits `value = 13` (`FHD_240`) from `BACK_CAMCORDER_PRO_RESOLUTION`, crashing Pro Video Quick Controls (`KeyCommandIdMap not contain key = BACK_CAMCORDER_PRO_RESOLUTION, value = 13`). Fixed by scoping `1920X1080_240FPS` to `supported-mode="slow_motion"`, where `BACK_CAMCORDER_SLOW_MOTION_RESOLUTION` maps `value = 13` → `BACK_SLOW_MOTION_RESOLUTION_FHD_240` (`429`). |
-| `SUPPORT_BACK_PORTRAIT_TELE_DUAL`, `SUPPORT_BACK_PORTRAIT_VIDEO_TELE_DUAL` | `Cam 21` caps JPEG at `2288×1080` without HAL patching; `HI847` (`Cam 52`) overflows `PDLIB` on `modeIndex:1` (`3264×1836`) in Portrait Video. |
+| `SUPPORT_BACK_PORTRAIT_TELE_DUAL`, `SUPPORT_BACK_PORTRAIT_VIDEO_TELE_DUAL` | Superseded in `v0.7-test`: Portrait Photo `3×` (`Cam 21`) & Portrait Video `3×` (`Cam 52`) now work via `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE` + `SUPPORT_BACK_DUAL_PORTRAIT` + `service.sh v4` (`T1`/`T2`/`T3`). |
 
 ---
 
@@ -50,9 +59,9 @@ Audited against live `camdump.txt`, `/vendor/etc/media_codecs_kona.xml`, `/vendo
 | Front `4K60` (`IMX616`) | No | **Yes** | Stock One UI 9.0. |
 | OpenGate 4:3 photos | Yes | **Yes** | `4032×3024`, `4000×3000`, `3264×2448`, `6528×4896` front. |
 | OpenGate 4:3 video | Yes (Aperture) | **HAL-ready** (3rd-party Camera2 app) | `CAM 0` (`4032×3024`), `CAM 2` (`4000×3000`), `CAM 52` (`3264×2448`), `CAM 1` (`3264×2448`) all expose `fmt 34` `PRIVATE` outputs. SamsungCamera lacks a `3:4` video ratio button. |
-| Front `6K30` (`6528×3672`) | Yes (Aperture + `v4l2_codec2` L6.0) | **No** | Neither `1_sony_imx616.bin` nor `12_sony_imx616_full.bin` contains a `6528×3672` readout mode (`6528×4896` is `RAW`/`JPEG` photo-only). Needs a `sensormodule` register table + `CHI` `fmt 34` stream + `media_profiles_vendor.xml` bump + Camera2 app. |
+| Front `6K30` (`6528×3672`) | Yes (`vanadium/mainline` `7.4.0` commit `29c8edc` adds `imx616_6528x3672_regs[]` + `1028`/`1108 MHz` link freq; `Aperture` + `v4l2_codec2` H.264 L6.0) | **No** | Stock `1_sony_imx616.bin` / `12_sony_imx616_full.bin` lack a `6528×3672@30` readout mode (`6528×4896` is photo-only). Mainline's `imx616` table is not drop-in usable on One UI `4.19` (`sensormodule` rebuild + `CHI` stream config + 3rd-party Camera2 app required). |
 | Torch brightness control | Yes | **Yes** | `TORCH_BRIGHTNESS_LEVEL=TRUE`. |
-| HDR / Night / Portrait / Expert RAW / `LOG` | Basic GPU-ISP HDR | **Yes** | ArcSoft `mfhdr.v3`/`llhdr.v3`, `super_night.mpi.v2`, Camera Assistant, `LOG` toggle. |
+| HDR / Night / Portrait / Expert RAW / `LOG` | Basic GPU-ISP HDR (`H.264` only, no HEVC 10-bit / HDR10+ / EIS / VDIS) | **Yes** | ArcSoft `mfhdr.v3`/`llhdr.v3`, `super_night.mpi.v2`, Camera Assistant, Portrait Photo/Video `3×`, `LOG` toggle (`FHD60`/`UHD30` working; see `LOG` matrix above). |
 
 ---
 

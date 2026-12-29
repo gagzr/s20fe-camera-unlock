@@ -12,6 +12,9 @@
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <android/log.h>
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 #define TAG "HLOCK_V10"
 #define CONF_PATH "/data/vendor/camera/hlock.conf"
@@ -456,6 +459,46 @@ static void pin_single_cpu(int cpu) {
 }
 
 static void run_warp_steal(const warp_job_t *j) {
+    if (j->fast == 9) {
+        const int outW = j->outW, outH = j->outH;
+        const int inS = j->inS, outS = j->outS;
+        const int ox = j->dux, oy = j->dvx;
+        const int uvOutH = outH >> 1, uvOy = oy >> 1;
+        int ty;
+        while ((ty = __atomic_fetch_add(&g_next_row_y, 32, __ATOMIC_RELAXED)) < outH) {
+            int end = ty + 32; if (end > outH) end = outH;
+            for (int y = ty; y < end; y++) {
+                const uint8_t *src = j->inY + (size_t)(y + oy) * inS + ox;
+                uint16_t *dst = (uint16_t *)(j->outY + (size_t)y * outS);
+                int x = 0;
+#if defined(__ARM_NEON)
+                for (; x + 16 <= outW; x += 16) {
+                    uint8x16_t s = vld1q_u8(src + x);
+                    vst1q_u16(dst + x,     vshll_n_u8(vget_low_u8(s), 8));
+                    vst1q_u16(dst + x + 8, vshll_high_n_u8(s, 8));
+                }
+#endif
+                for (; x < outW; x++) dst[x] = (uint16_t)src[x] << 8;
+            }
+        }
+        while ((ty = __atomic_fetch_add(&g_next_row_uv, 32, __ATOMIC_RELAXED)) < uvOutH) {
+            int end = ty + 32; if (end > uvOutH) end = uvOutH;
+            for (int y = ty; y < end; y++) {
+                const uint8_t *src = j->inUV + (size_t)(y + uvOy) * inS + ox;
+                uint16_t *dst = (uint16_t *)(j->outUV + (size_t)y * outS);
+                int x = 0;
+#if defined(__ARM_NEON)
+                for (; x + 16 <= outW; x += 16) {
+                    uint8x16_t s = vld1q_u8(src + x);
+                    vst1q_u16(dst + x,     vshll_n_u8(vget_low_u8(s), 8));
+                    vst1q_u16(dst + x + 8, vshll_high_n_u8(s, 8));
+                }
+#endif
+                for (; x < outW; x++) dst[x] = (uint16_t)src[x] << 8;
+            }
+        }
+        return;
+    }
     const int inW = j->inW, inH = j->inH, inS = j->inS;
     const int outW = j->outW, outH = j->outH, outS = j->outS;
     const int32_t dux = j->dux, dvx = j->dvx, duy = j->duy, dvy = j->dvy;
@@ -656,7 +699,8 @@ static void dispatch_warp(const warp_job_t *j) {
 typedef struct {
     void *self;
     void *vs;
-    int inW, inH, inS, outW, outH, outS, fps, isSuper, mainCam, sens_held;
+    int inW, inH, inS, outW, outH, outS, fps, isSuper, isHalfStride, mainCam, sens_held;
+    int rawInS, rawOutS;
     uint32_t frames, rec, b0, b2, non_rec_streak;
     uint64_t last_f_us;
     uint64_t win_warp_sum, win_warp_max, win_sync_max;
@@ -752,12 +796,17 @@ static int v_init(void *self) {
     uint32_t num = *(uint32_t *)(b + 0x2ac), den = *(uint32_t *)(b + 0x2a8);
     int fps = (den > 0) ? (int)((float)num / (float)den) : 30;
     int isSuper = b[0x2b1];
+    int raw2d7 = b[0x2d7], raw2dc = *(int32_t *)(b + 0x2dc);
+    int rawInS = inS, rawOutS = outS;
+    int isHalfStride = ((inS > 0 && inS < inW && inS * 2 >= inW) ||
+                        (outS > 0 && outS < outW && outS * 2 >= outW)) ? 1 : 0;
 
     inst_t *in = get_inst(self, 1);
     if (!in) { free(cams); return -1; }
     in->inW = inW; in->inH = inH; in->inS = inS;
     in->outW = outW; in->outH = outH; in->outS = outS;
-    in->fps = fps; in->isSuper = isSuper; in->mainCam = mainCam;
+    in->rawInS = rawInS; in->rawOutS = rawOutS;
+    in->fps = fps; in->isSuper = isSuper; in->isHalfStride = isHalfStride; in->mainCam = mainCam;
     in->frames = in->rec = in->b0 = in->b2 = in->non_rec_streak = 0;
     in->win_warp_sum = in->win_warp_max = in->win_sync_max = 0;
     in->win_n = in->win_fdt_max = in->win_jank = in->tot_jank = 0;
@@ -774,8 +823,8 @@ static int v_init(void *self) {
     ((int32_t *)s3)[6] = ((int32_t)b[0x2d7]) << 4;
     s3[0x1f] = (*(int32_t *)(b + 0x2dc) == 3) ? 1 : 0;
 
-    LOGI("INIT %dx%d(%d)->%dx%d(%d) fps=%d cam=%d super=%d sync=%d fast=%d gsign=%d dly=%d",
-         inW, inH, inS, outW, outH, outS, fps, mainCam, isSuper, c.sync, c.fast, c.gsign, c.delay_ms);
+    LOGI("INIT %dx%d(%d)->%dx%d(%d) rawS=%d/%d half=%d d7=%d dc=%d fps=%d cam=%d super=%d sync=%d fast=%d gsign=%d dly=%d",
+         inW, inH, inS, outW, outH, outS, rawInS, rawOutS, isHalfStride, raw2d7, raw2dc, fps, mainCam, isSuper, c.sync, c.fast, c.gsign, c.delay_ms);
 
     void *vs = p_vsInit("r8qxx", s1, s2, s3);
     free(cams);
@@ -822,6 +871,7 @@ static int v_process(void *self) {
     int ori   = *(int32_t *)(b + 0x25c);
 
     int is_rec = (c.enable && inY && inUV && outY && outUV &&
+                  !in->isHalfStride &&
                   in->inW >= 320 && in->inH >= 240 &&
                   in->outW >= 320 && in->outH >= 240 &&
                   in->inW <= c.maxw && in->fps <= c.maxfps &&
@@ -864,9 +914,54 @@ static int v_process(void *self) {
         vdis_us = now_us() - tv0;
     }
 
-    if (!is_rec) {
+    /* Bypass broken 2021 VDIS_LIB HDR10+/LOG output when HAL passes halved strides
+     * (8-bit NV12 input into a P010 10-bit output buffer: idiff=inW*inH, odiff=outW*2*alignedH).
+     * Let stock VDIS_3_0 run first with unmodified strides so internal buffer tracking / frame
+     * release stays intact, then overwrite outY/outUV with a bounds-checked NV12->P010 center-crop. */
+    if (!is_rec && !in->isHalfStride) {
         in->non_rec_streak++;
         if (in->non_rec_streak >= 5) in->clip_started = 0;
+        return 0;
+    }
+
+    if (in->isHalfStride) {
+        if (inY && inUV && outY && outUV && in->inW >= in->outW && in->inH >= in->outH) {
+            off_t isz = (inFd >= 0) ? lseek(inFd, 0, SEEK_END) : 0;
+            off_t osz = (outFd >= 0) ? lseek(outFd, 0, SEEK_END) : 0;
+            intptr_t idiff = (intptr_t)(inUV - inY);
+            intptr_t odiff = (intptr_t)(outUV - outY);
+            int inIs8 = (idiff >= (intptr_t)in->inW * in->inH && idiff < (intptr_t)in->inW * in->inH * 3 / 2);
+            int outIs16 = (odiff >= (intptr_t)in->outW * in->outH * 2);
+            int outRowB = (in->rawOutS >= in->outW) ? (in->rawOutS * 2) : (in->outW * 2);
+            int inRowB = in->inW;
+            int ox = ((in->inW - in->outW) / 2) & ~1;
+            int oy = ((in->inH - in->outH) / 2) & ~1;
+            int uvOutH = in->outH / 2;
+            int uvOy = oy / 2;
+            if (inIs8 && outIs16 &&
+                isz >= idiff + (off_t)(uvOy + uvOutH) * inRowB &&
+                osz >= odiff + (off_t)uvOutH * outRowB &&
+                odiff >= (off_t)in->outH * outRowB) {
+                uint64_t tp0 = now_us();
+                dma_sync(inFd, DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ);
+                dma_sync(outFd, DMA_BUF_SYNC_START | DMA_BUF_SYNC_WRITE);
+                warp_job_t pjob;
+                memset(&pjob, 0, sizeof(pjob));
+                pjob.inY = inY; pjob.inUV = inUV; pjob.outY = outY; pjob.outUV = outUV;
+                pjob.inS = inRowB; pjob.outS = outRowB;
+                pjob.outW = in->outW; pjob.outH = in->outH;
+                pjob.dux = ox; pjob.dvx = oy; pjob.fast = 9;
+                dispatch_warp(&pjob);
+                dma_sync(outFd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_WRITE);
+                dma_sync(inFd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
+                if (in->clip_started < 2) {
+                    in->clip_started++;
+                    LOGI("P010_BYPASS %dx%d->%dx%d rawS=%d/%d copy=%lluus",
+                         in->inW, in->inH, in->outW, in->outH, in->rawInS, in->rawOutS,
+                         (unsigned long long)(now_us() - tp0));
+                }
+            }
+        }
         return 0;
     }
 
@@ -977,6 +1072,7 @@ static int v_set(void *self, int cmd, void *p) {
             int newS = *(int32_t *)((uint8_t *)p + 0x74);
             if (newS >= 1 && in && newS != in->outS) {
                 in->outS = newS;
+                if (in->isHalfStride) in->rawOutS = newS;
                 if (vs && p_vsSetOutStrideWidth) p_vsSetOutStrideWidth(vs, newS);
             }
             memcpy(b + 0x08, p, 0xb0);
