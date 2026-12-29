@@ -1,0 +1,6 @@
+id=s20fe_camera
+name=S20 FE Camera Extras (r8q)
+version=v0.6-test
+versionCode=6
+author=gagzr
+description=One UI 9.x (r8q) camera extras: 4K120 + 1080p120 10-bit LOG, 3x Telephoto in Pro/Pro Video (on-device CHI hex-patch), Focus Peaking, Camera Assistant unlocks, Motion Photo & Pro/Video flags, plus optional Horizon Lock (hlock_v10). Leaves SamsungCamera.apk and floating_feature.xml untouched.

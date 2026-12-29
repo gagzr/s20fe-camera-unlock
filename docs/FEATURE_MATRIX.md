@@ -1,0 +1,63 @@
+# Feature Matrix & Mainline Comparison (`r8q` / `SamsungCamera 17.0.00.43`)
+
+## 1. Active in `v0.6-test` (`122` entries in `module/files/extra_features.xml`)
+
+### High-Speed & Pro Telephoto
+| Flag | Status | Notes |
+| :--- | :--- | :--- |
+| `SUPPORT_BACK_TELE_PRO` | Verified | Works with `com.qti.chi.override.so` patch (`e5c22d29...`): Pro Photo `4032×3024` JPEGs (`1.5–2.3 MB`) and Pro Video `4K30` (`30.02 fps`). |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_120FPS` | Verified (dark room) | Selects stock `IMX555` `modeIndex:6` (`4032×2268 @ 120 fps`). 6 s `LOG` clip: `3840×2160`, `HEVC Main 10` (`yuv420p10le`, `BT.2020`), `82.66 Mbps`, `8.489 ms` median (`~117.8 fps`), `107.11 fps` steady avg. |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_120FPS` | Verified | `1920×1080`, `HEVC Main 10` (`BT.2020`), `87.41 Mbps`, `115.63 fps` avg (`408` frames). |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X824_120FPS` | Loaded, untested | `legacy/0` advertises `1920×824@120`. |
+| `FRONT_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_120FPS` | Loaded, untested | `legacy/1` advertises `1920×1080@120`. |
+| `FRONT_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X824_120FPS` | Loaded, untested | `legacy/1` advertises `1920×824@120`. |
+| `SUPPORT_SUPER_STEADY_HORIZONTAL_LOCK` | Optional | Auto-omitted in pure-script builds when `files/libvdis_interface.so` (built from `src/hlock_v10.c`) is absent. `hlock_v10` works with `super_only=1` but still exhibits yaw/pitch shake. |
+
+### `Le5/d` Boolean Flags Enabled in `extra_features.xml`
+- **Focus Peaking & Pro / Video tools:** `SUPPORT_FOCUS_PEAKING`, `SUPPORT_PRO_VIDEO_FOCUS_PEAKING`, `SUPPORT_VIDEO_MODE_ZOOM_ROCKER`, `SUPPORT_PRO_WHITE_BALANCE_TINT`, `SUPPORT_PRO_AE_PRIORITY_MODE`, `SUPPORT_PRO_RAW_ONLY_PICTURE_FORMAT`, `SUPPORT_VIDEO_HIGH_BITRATE`, `SUPPORT_VIDEO_AUTO_FPS`, `SUPPORT_VIDEO_AUTO_FPS_OPTION`, `SUPPORT_HDR_VIDEOS_MENU`, `SUPPORT_HDR10_LABS_TAG`, `SUPPORT_DEFAULT_HEVC`, `SUPPORT_HEVC_HIERARCHICAL_B_ENCODING`, `SUPPORT_VIDEO_SAVING_LENS_INFO`, `SUPPORT_VIDEO_EMBEDDED_THUMBNAIL`, `SUPPORT_VIDEO_PALM_DETECTION`, `SUPPORT_VIDEO_FACE_RECT_UPDATE`, `SUPPORT_RECORDING_MULTI_MIC_ZOOM_FOCUS`, `SUPPORT_RECORDING_360_BT_MIC`, `SUPPORT_NEURAL_AUDIO_ZOOM`, `SUPPORT_OBJECT_TRACKING_AF`, `SUPPORT_SLOW_MOTION_AF_DURING_RECORDING`.
+- **Camera Assistant (`5.0.00.7`):** `SUPPORT_CAMERA_ASSISTANT_FOCUS_PEAKING`, `_NIGHT_VIDEO`, `_ADDITIONAL_MODE_NIGHT`, `_ANAMORPHIC_LENS`, `_PRO_MODE_PRESETS`, `_VIDEO_SOFTENING`, `_TOUCH_AF_AE_IN_PRO_VIDEO_MODE`, `_OPTICAL_IMAGE_STABILIZATION`, `_WIDE_FLASH_MENU`, `_CAMERA_TIMEOUT`, `_CUSTOMIZE_INDICATORS`, `_AUTO_EXPOSURE_LIMIT`, `_AUTO_ZOOM_STYLE`, `_CROP_ZOOM_X2`, `_CROP_ZOOM_X10`, `_DIGITAL_ZOOM_UPSCALE`, `_DOF_ADAPTER`, `_FOCUS_SPEED_SETTINGS`, `_TILTA_WIRELESS_LENS_CONTROLLER`.
+- **Auto Framing, Log, LUT, HDR:** `SUPPORT_VIDEO_AUTO_FRAMING`, `_UHD`, `_MULTI_LENS`, `SUPPORT_SUPER_STEADY_HDR10_RECORDING`, `SUPPORT_LOG_VIDEO`, `SUPPORT_PREVIEW_LUT`.
+- **Motion Photo:** `SUPPORT_MOTION_PHOTO`, `_VDIS`, `_BEST_FACE`, `_AUTO_TRIM_MODE`, `_CAPTURE_MODE`, `_SHUTTER_SOUND_TIMING`, `_SHUTTER_SOUND_TYPE`.
+- **Photo / Scan / Settings:** `SUPPORT_DETAIL_ENHANCER`, `_BUTTON`, `SUPPORT_DOCUMENT_SCAN_OBJECT_REMOVAL`, `SUPPORT_SMART_SCAN`, `SUPPORT_MULTI_SCAN`, `SUPPORT_QR_CODE_SHARE_ACTION`, `SUPPORT_QR_CODE_DETECTION_WITH_DETAIL_ENHANCER`, `SUPPORT_QUICK_SHUTTER`, `SUPPORT_SHUTTER_SOUND_MENU`, `SUPPORT_LENS_DIRTY_DETECTION`, `SUPPORT_SCENE_OPTIMIZER`, `SUPPORT_FRAME_WATERMARK`, `SUPPORT_WATERMARK_FONT_SAMSUNG_SHARP_SANS`, `SUPPORT_JPEGR_PICTURE_FORMAT`, `SUPPORT_SELFIE_TONE_V2_MODE`, `SUPPORT_SELFIE_TONE_V3_MODE`, `SUPPORT_PREVIEW_FIT_TO_FULL_SCREEN`, `SUPPORT_LIVE_BLUR`, `SUPPORT_LIVE_BEAUTY_SHAPE_CORRECTION`, `SUPPORT_SMART_BEAUTY`.
+- **Night & Hyperlapse:** `SUPPORT_PHOTO_MAX_NIGHT_SHOT`, `SUPPORT_POST_PROCESSING_MAX_NIGHT_SHOT`, `SUPPORT_NIGHT_CAPTURE_STOP`, `SUPPORT_NIGHT_BEAUTY`, `SUPPORT_NIGHT_SCREEN_FLASH`, `SUPPORT_NIGHT_CIRCLE_SCREEN_FLASH`, `SUPPORT_HYPER_LAPSE_UHD`, `SUPPORT_HYPER_LAPSE_VDIS`, `SUPPORT_HYPER_LAPSE_NIGHT`, `SUPPORT_HYPER_LAPSE_SEAMLESS_ZOOM`.
+- **Dual Rec / Directors View / Single Take:** `SUPPORT_DIRECTORS_VIEW_SAVE_OPTION`, `_PIP_SIZE_CONTROL`, `_AUTO_TRACKING`, `_VDIS`, `SUPPORT_DUAL_RECORDING_IN_VIDEO_MODE`, `SUPPORT_EFFECT_VIDEO_SNAPSHOT`, `SUPPORT_SINGLE_TAKE_UHD`, `_DYNAMIC_SLOW_MO`, `_MULTI_CAMERA`, `_VIDEO_SNAPSHOT`, `_BEAUTY`, `_BURST_CAPTURE`, `_CONTINUOUS_AF`, `_SCENE_OPTIMIZER`, `SUPPORT_VDIS_IN_SINGLE_TAKE`.
+- **Portrait / Bokeh (non-tele-dual):** `SUPPORT_PORTRAIT_FILTER`, `_SELFIE_CORRECTION`, `_INTELLIGENT_OPTIMIZATION`, `SUPPORT_PORTRAIT_VIDEO_MULTI_EFFECT`, `SUPPORT_BOKEH_HDR_CAPTURE`, `_LIGHTING`, `_OBJECT_DETECTION`, `_SCENE_DETECTION`, `_TORCH_FLASH`, `SUPPORT_30FPS_FOR_ALL_EFFECTS_PORTRAIT_VIDEO`, `SUPPORT_VIDEO_BOKEH_NATURAL_BLUR`, `_UHD`, `_VDIS`, `_LENS_TYPE_CHANGE`, `SUPPORT_BACK_VIDEO_BOKEH_BEAUTY`, `SUPPORT_FRONT_VIDEO_BOKEH_BEAUTY`.
+
+---
+
+## 2. Excluded (Tested Crashes or Known Issues)
+
+| Flag(s) | Reason |
+| :--- | :--- |
+| `SUPPORT_PORTRAIT_SEAMLESS_ZOOM`, `SUPPORT_PORTRAIT_CROP_ZOOM_X2`, `SUPPORT_BOKEH_LENS_TYPE_CHANGE` | Routed Portrait Photo to `PortraitZoomPhotoMaker` → `SecDualBokehNode` (`v2`) `setEntryMode` `NullPointerException`. This ROM only registers `dual_bokeh.samsung.v1_1`. |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1440`, `FRONT_..._1920X1440`, `BACK_/FRONT_..._3840X2880` | SamsungCamera `17.0.00.43` has no `3:4` / `4:3` video ratio toggle, and `1920X1440` (`value=13`) crashed Pro Video's `QuickSettingView` (`KeyCommandIdMap not contain key = BACK_CAMCORDER_PRO_RESOLUTION, value = 13`). |
+| `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` | Exposed `240` in Pro Video (not Video), removed alongside the `KeyCommandIdMap` crash (`back_camcorder_pro_resolution=199`). Needs isolated re-test outside `KeyCommandIdMap` if desired. |
+| `SUPPORT_BACK_PORTRAIT_TELE_DUAL`, `SUPPORT_BACK_PORTRAIT_VIDEO_TELE_DUAL` | `Cam 21` caps JPEG at `2288×1080` without HAL patching; `HI847` (`Cam 52`) overflows `PDLIB` on `modeIndex:1` (`3264×1836`) in Portrait Video. |
+
+---
+
+## 3. Comparison vs `samsung-sm8250-aosp-mainline` (`r8q`)
+
+Audited against live `camdump.txt`, `/vendor/etc/media_codecs_kona.xml`, `/vendor/etc/media_profiles_vendor.xml`, and `com.samsung.sensormodule.*.bin` (`2026-12-30`):
+
+| Capability | `samsung-sm8250-aosp-mainline` | One UI 9.0 + `v0.6-test` | Notes |
+| :--- | :---: | :---: | :--- |
+| Main `4K120` (`IMX555`) | Yes (`4032×2268@120`, rev 48) | **Yes** (`3840×2160`, 10-bit `BT.2020`, `modeIndex:6`) | Venus `OMX.qcom.video.encoder.hevc` already supports `8192×8192` / `3.92M` blocks/s / `performance-point-3840x2160=120`. |
+| Main `1080p120` | Yes | **Yes** (10-bit `BT.2020`) | Verified `115.63 fps` avg. |
+| Tele `4K30` (`HI847`) | Yes (GPU upscale) | **Yes** (Pro Video `4K30`) | Verified `30.02 fps` on `Cam 52`. |
+| Ultrawide `4K30` (`S5K3L6`) | README yes (overlay FHD) | **Yes** | Video & Pro Video. |
+| Front `4K60` (`IMX616`) | No | **Yes** | Stock One UI 9.0. |
+| OpenGate 4:3 photos | Yes | **Yes** | `4032×3024`, `4000×3000`, `3264×2448`, `6528×4896` front. |
+| OpenGate 4:3 video | Yes (Aperture) | **HAL-ready** (3rd-party Camera2 app) | `CAM 0` (`4032×3024`), `CAM 2` (`4000×3000`), `CAM 52` (`3264×2448`), `CAM 1` (`3264×2448`) all expose `fmt 34` `PRIVATE` outputs. SamsungCamera lacks a `3:4` video ratio button. |
+| Front `6K30` (`6528×3672`) | Yes (Aperture + `v4l2_codec2` L6.0) | **No** | Neither `1_sony_imx616.bin` nor `12_sony_imx616_full.bin` contains a `6528×3672` readout mode (`6528×4896` is `RAW`/`JPEG` photo-only). Needs a `sensormodule` register table + `CHI` `fmt 34` stream + `media_profiles_vendor.xml` bump + Camera2 app. |
+| Torch brightness control | Yes | **Yes** | `TORCH_BRIGHTNESS_LEVEL=TRUE`. |
+| HDR / Night / Portrait / Expert RAW / `LOG` | Basic GPU-ISP HDR | **Yes** | ArcSoft `mfhdr.v3`/`llhdr.v3`, `super_night.mpi.v2`, Camera Assistant, `LOG` toggle. |
+
+---
+
+## 4. Hardware-Blocked / Skipped `Le5/d` Flags
+- **No 4th rear sensor:** `SUPPORT_BACK_SECOND_TELE_*`, `PRO_VIDEO_SECOND_TELE_*`
+- **No 50/200 MP sensor / Adaptive Pixel:** `SUPPORT_BACK_HIGH/MEDIUM/MULTI_HIGH/PRO_HIGH_RESOLUTION`, `SUPPORT_PORTRAIT_MEDIUM_RESOLUTION`, `SUPPORT_FRONT_HIGH_RESOLUTION`, `SUPPORT_FUSION_HIGH_RESOLUTION`, `SUPPORT_24MP/50MP_MOTION_PHOTO`, `SUPPORT_50MP_PHOTO_FILTER`, `SUPPORT_CAMERA_ASSISTANT_ADAPTIVE_PIXEL`, `SUPPORT_HIGH_RESOLUTION_SHUTTER_VI`
+- **Sensor / ISP FPS & resolution caps:** `SUPPORT_PRO_VIDEO_8K`, `SUPPORT_CAMERA_ASSISTANT_RECORDING_8K_WHEN_MIRRORING`, `SUPPORT_PRO_VIDEO_TELE_LENS_60/120FPS`, `SUPPORT_PRO_VIDEO_WIDE_LENS_60/120FPS`, `SUPPORT_BACK_WIDE_SUPER_SLOW_MOTION`
+- **No HW support:** `SUPPORT_APV`, `SUPPORT_STEREO_CAPTURE*`, `SUPPORT_CAMERA_ASSISTANT_STEREO_CAPTURE`, `SUPPORT_CAMERA_ASSISTANT_ANAMORPHIC_LENS_HW_SCALER`, `SUPPORT_CAMERA_ASSISTANT_ZOOM_X100`
+- **Region / downgrade flags:** `IS_COUNTRY_*`, `IS_AUX_TUNING_USING_LOCAL_FILE`, `IS_UNPACK_BINARY`, `SUPPORT_LOW_PERFORMANCE_*`, `SUPPORT_DISPLAY_FRAME_RATE_60HZ`, `SUPPORT_SCENE_DETECTION_LITE`, `SUPPORT_3_5_PI_HEADSET`, `SUPPORT_ACTIVE_KEY`, `SUPPORT_ESIM`, `SUPPORT_HOME_KEY_QUICK_LAUNCH`, `SUPPORT_RECOVERY_MODE`, `SUPPORT_SECURITY_MDM_SERVICE`, `SUPPORT_SUPER_SLOW_MOTION_FRC_FIXED`.

@@ -1,0 +1,30 @@
+# Never commit proprietary binaries, firmware blobs, captures, or keys
+*.apk
+*.apkm
+*.xapk
+*.so
+*.dex
+*.jar
+*.bin
+*.mp4
+*.dng
+*.jpg
+*.jpeg
+*.png
+!docs/screenshots/*.png
+*.keystore
+*.jks
+*.idsig
+*.bak
+*.patch
+
+# Build / runtime artifacts
+dist/
+boot.log
+pfd.log
+service.log
+boot_fail
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
