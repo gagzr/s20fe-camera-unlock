@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.7.3 (2026-12-30)
+- **Fixed Expert RAW (`6.0.02.8`) Telephoto (`T`, `Cam 52`) preview/capture (`module/service.sh` `v6`):**
+  - **Root cause:** Expert RAW's `ScalerCapability.a()` builds its JPEG size list from `samsung.android.scaler.availablePictureStreamConfigurations (80720004)` and only falls back to `SCALER_STREAM_CONFIGURATION_MAP.getOutputSizes(256)` (`3264×2448`) when **none** of `3264×2448`, `4032×3024`, or `4000×3000` are present. Once `T2` exposed `4032×3024` and `4000×3000` without `3264×2448`, Expert RAW skipped the fallback and rejected its own `firstPicCbImgSize(3264x2448)` check (`CONNECTING -> SHUTDOWN`, black screen, `Connection timed out (-110)`).
+  - **Fix (`T4`, `48 B`):** Added a guarded trampoline at `0x2f0e54` (replacing `cmp x21, #0x12` at the end of CHI's `0xa2c70` loop) using the function's own `std::vector<int>::push_back` path. For `ChiCameraType == 4` (`legacy/52`) only, runs one extra iteration appending `(33, 3264, 2448, 0)` (`int32[76]`) while preserving `4032×3024` for Stock `Pro T` and leaving `legacy/0`, `2`, and `21` untouched. Supports `stock`, `mfev`, and in-place `v5 → v6` upgrades.
+- **Synced [`rom/patch_chi_tele_dyn.py`](rom/patch_chi_tele_dyn.py) to full `v6` parity (`T1`–`T4`, zero hardcoded offsets):**
+  - Updated with `T1` split (`1.0015f` / `3.0f`), `T2` (`4`/`14`), `T3` (`HI847 modeIndex:1 → 0`), and `T4` (`(33, 3264, 2448, 0)` on `Cam 52`), matching `service.sh v6` instruction-for-instruction.
+  - Updated upstream [`s20fe-oneui9` PR #9](https://github.com/YatogamiRaito/s20fe-oneui9/pull/9) with the full `v6` patcher and XML bundle (`4K120`, `1080p240`, `slow_motion`, Portrait `3×`, Portrait Video `1×` non-face Blur).
+  - Note: `patch_chi_mfev.py` must run **before** `patch_chi_tele_dyn.py` (`v6` grows `PT_LOAD[2]` by `0x12c`, exceeding `mfev`'s 256-byte tail window check on rerun).
+- **Verified live (`SM-G781B`, both `service.sh v6` and exact `patch_chi_tele_dyn.py` binary `sha256: a5d64001...`):**
+  - `dumpsys media.camera`: `legacy/52` (`jpegMax=36440436`, `picLen=76`, `3264×2448` + `4032×3024`, `minZoom=1.0015`), `legacy/21` (`picLen=72`, `minZoom=3.0`), `legacy/0` & `2` untouched.
+  - Expert RAW `W → UW → W → T` (`PREVIEWING`, `Telephoto 3.0×`, `F 2.4`, `zoomRatio=1.001`; `EXPERT_RAW_MFRP_MERGE` collected 16/16 RAW frames and saved `3264×2448` JPEG).
+  - Stock `Pro T` (`4032×3024` JPEG), `Pro Video UHD 30 T` (with `LOG` ON, `zoomRatio=1.001`), Portrait `3×` (`zoomRatio=3.0`), Portrait Video `1×` (`requestedCameraNum(2)`), Portrait Video `3×` (`cameraId=52`, zero frame error). Zero new tombstones.
+
 ## v0.7.2 (2026-12-30)
 - **Added Portrait Video non-face / cinematic stereo-depth Blur (`1×`, `Cam 23`):**
   - Enabled `SUPPORT_BACK_WIDE_NORMAL_DUAL_PORTRAIT_VIDEO="true"` in `module/files/extra_features.xml` (`126` entries total; `125` applied in pure-script builds when `files/libvdis_interface.so` is absent).
