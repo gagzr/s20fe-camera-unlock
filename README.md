@@ -20,7 +20,7 @@ Unlocks hidden Stock Camera (`17.0.00.43`) and Camera Assistant (`5.0.00.7`) fea
 - **3× Telephoto (`T`) in Pro Photo & Pro Video (`24` / `30 fps`):** pairs `SUPPORT_BACK_TELE_PRO=true` with the idempotent on-device `com.qti.chi.override.so` hex-patch (`service.sh v5`, standalone `Cam 52`-only script in [`rom/patch_chi_tele_dyn.py`](rom/patch_chi_tele_dyn.py)). `T1` is split by `ChiCameraType`: **`1.0015f`** on `Cam 52` (`zoomRatio = 1.001`, `SCALER_CROP_REGION = Rect(2, 1 - 3262, 2447)` = `3260×2446`, **0.12% crop**, avoiding both the `T`-button drop at `1.0f` and the old 3× digital crop at `3.0f`; UI reads `Telephoto 1.0×`) and **`3.0f`** on `Cam 21` (keeps Portrait `1 | 3×`). Also unlocks `"Special supported size"` (`4032×3024` JPEG on types `4` and `14`) and `ANDROID_JPEG_MAX_SIZE=36440436`.
 - **`125` `camera-feature.xml` additions** (`124` merged at runtime in pure-script builds when `files/libvdis_interface.so` is absent): **Focus Peaking**, **LOG** toggle, **Video Zoom Rocker**, **Pro WB Tint**, **Pro AE Priority**, **Auto Framing**, **Motion Photo** (`Before and after shutter` / `VDIS` / `Best Face`), **Auto FPS**, **Dual Recording in Video**, **Shutter sound menu**, **Watermark**, **HEVC / High Bitrate**, **Night / Hyperlapse / Single Take / Portrait** software extras (`SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE`, `SUPPORT_BACK_DUAL_PORTRAIT`).
 - **Camera Assistant unlocks:** `Zoom shortcuts (2x, 10x)`, `Auto zoom in Flex mode`, `Auto lens switching`, `Touch AF/AE in Pro video mode`, `Focus peaking in Pro modes`, `Presets in Pro mode`, `Camera timeout`, `Customise indicators`, `DOF adapter correction`, `Anamorphic lens correction`, `TILTA wireless lens controller`, `Quick tap shutter`, `Timer multi-photo options`, `Audio monitoring`.
-- **Optional 360° Horizon Lock + `LOG/VDIS` P010 bypass:** C source at [`src/hlock_v10.c`](src/hlock_v10.c) (`super_only=1` via [`module/files/hlock.conf`](module/files/hlock.conf)). Pure-script builds omit the compiled `.so` and automatically skip mounting it (and omit `SUPPORT_SUPER_STEADY_HORIZONTAL_LOCK`) unless you compile and place `files/libvdis_interface.so`.
+- **Optional 360° Horizontal Lock (`hlock`, credit: rsta) + `LOG/VDIS` P010 bypass:** C source at [`src/hlock_v10.c`](src/hlock_v10.c) (`super_only=1` via [`module/files/hlock.conf`](module/files/hlock.conf)). Pure-script builds omit the compiled `.so` and automatically skip mounting it (and omit `SUPPORT_SUPER_STEADY_HORIZONTAL_LOCK`) unless you compile and place `files/libvdis_interface.so`.
 
 ## Screenshots
 
@@ -89,6 +89,9 @@ See [`docs/FEATURE_MATRIX.md`](docs/FEATURE_MATRIX.md) for the complete flag bre
 
 ## Upstream ROM Work
 - **PR #9 (`s20fe-oneui9`):** `3×` Telephoto in Pro Photo/Pro Video + `1080p120` build-time ROM integration (`rom/patch_chi_tele_dyn.py` + `camera-feature.xml`).
+
+## Credits
+- **rsta** — Horizontal Lock (`hlock`) implementation (`src/hlock_v10.c` base).
 
 ---
 

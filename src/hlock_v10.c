@@ -1,3 +1,5 @@
+// Horizontal Lock (hlock) by rsta.
+// LOG + VDIS=1 NEON NV12 -> P010 bypass added on top.
 #define _GNU_SOURCE
 #include <stdint.h>
 #include <stdlib.h>
