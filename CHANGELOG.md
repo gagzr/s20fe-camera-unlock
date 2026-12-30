@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.8 (2026-12-31)
+- **Added upscaled `8K 24fps` (`7680×4320`) in Stock `Video` and `Pro Video` (rear main `Cam 0`, `IMX555`):**
+  - Enabled `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_7680X4320_24FPS` (`supported-mode="video,pro_video"`, `preview-size="1920x1080"`, `touch-af="true"`) and `SUPPORT_PRO_VIDEO_8K="true"` in `module/files/extra_features.xml` (`128` entries total; `127` in pure-script builds; `121`/`120` in the `raito103` extras-only zip).
+  - Uses SM8250's existing `OMX.qcom.video.encoder.hevc` (`8192×8192` max, `performance-point-7680x4320=30`, `80 Mbps` target) and `legacy/0`'s existing `availablePreviewStreamConfigurations` (`[34 7680 4320 0]`) / `availableVideoConfigurations` (`[7680 4320 30 30]`) — **zero HAL/CHI patch or APK edit needed**.
+  - **Note:** `IMX555` is physically **`12 MP` (`4032×3024`, `4032×2268` in 16:9)**, so `8K 24` is **upscaled from ~9 MP to `33.18 MP`** (not native optical 8K). Only the `1×` / `W` main rear lens is offered by Samsung Camera in `8K` (`UW` and `T` are hidden, matching stock Samsung behavior).
+  - **Verified live on Raito ROM `1.0.3` (`SM-G781B`):**
+    - `Video 8K 24` (dark): `7680×4320`, `HEVC Main`, `yuv420p`, `bt709`, `23.31 fps` avg (`115` frames, `4.93 s`, `7.77 Mbps`).
+    - `Pro Video 8K 24` (dark): `7680×4320`, `HEVC Main`, `yuv420p`, `bt709`, `23.42 fps` avg (`116` frames, `4.95 s`, `8.65 Mbps`).
+    - `Pro Video 8K 24` (flash-lit): `7680×4320`, `HEVC Main`, `yuv420p`, `bt709`, **`23.52 fps` avg** (`41.68 ms` median frame interval = exact `24 fps`, `1` start/stop spike `167.77 ms`), **`75.9 Mbps`** video (`76.6 Mbps` total, `61.1 MB` / `6.38 s`), `meanRGB=[139.2, 75.3, 58.6]`, `std=45.0`, `3/60` near-duplicate frames (`diff < 0.01`), zero crashes or new tombstones.
+- Also ships the **`s20fe_camera-v0.8-raito103-module.zip`** companion build for **Raito ROM `1.0.3+`** (extras-only: skips `CHI v6` patch & PR #9's 7 XML keys, includes `8K 24`).
+
 ## v0.7.3 (2026-12-30)
 - **Fixed Expert RAW (`6.0.02.8`) Telephoto (`T`, `Cam 52`) preview/capture (`module/service.sh` `v6`):**
   - **Root cause:** Expert RAW's `ScalerCapability.a()` builds its JPEG size list from `samsung.android.scaler.availablePictureStreamConfigurations (80720004)` and only falls back to `SCALER_STREAM_CONFIGURATION_MAP.getOutputSizes(256)` (`3264×2448`) when **none** of `3264×2448`, `4032×3024`, or `4000×3000` are present. Once `T2` exposed `4032×3024` and `4000×3000` without `3264×2448`, Expert RAW skipped the fallback and rejected its own `firstPicCbImgSize(3264x2448)` check (`CONNECTING -> SHUTDOWN`, black screen, `Connection timed out (-110)`).

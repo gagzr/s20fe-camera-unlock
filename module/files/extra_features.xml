@@ -128,3 +128,6 @@
     <local name="SUPPORT_BACK_DUAL_PORTRAIT" value="true"/>
     <!-- Portrait Video 1x dual-cam stereo depth (Cam 23 = BACK_NORMAL_DUAL_PORTRAIT; enables non-face Blur) -->
     <local name="SUPPORT_BACK_WIDE_NORMAL_DUAL_PORTRAIT_VIDEO" value="true"/>
+    <!-- Upscaled 8K 24fps (IMX555 12MP -> 7680x4320 via SM8250 Venus HEVC ~80 Mbps) in Video & Pro Video -->
+    <local name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_7680X4320_24FPS" value="true" hdr="false" hdr10="false" preview-size="1920x1080" snapshot-support="false" vdis="false" super-vdis="false" effect="false" object-tracking="false" seamless-zoom-support="false" external-storage-support="false" touch-af="true" supported-mode="video,pro_video"/>
+    <local name="SUPPORT_PRO_VIDEO_8K" value="true"/>
