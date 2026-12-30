@@ -5,7 +5,9 @@
 #   in PID 1 mount namespace (after ALL post-fs-data.sh scripts, including expertraw_rom_sim,
 #   have completed), detaching any prior shared:45 bind mount before mounting on /vendor.
 #   Fixes for ChiCameraType == 4 (Camera 52, Pro Tele) and 14 (Camera 21, Portrait 3x):
-#     1) availableMinDigitalZoomList[5..6] = 3.0f
+#     1) availableMinDigitalZoomList[5..6] = 1.0015f for Cam 52 (avoids dedup against Main 1.0f
+#        without applying a 3x digital crop on top of the 3x optical lens -> 3260x2446, 0.12% crop),
+#        and 3.0f for Cam 21 (keeps Portrait UI button '1 | 3x')
 #     2) ANDROID_JPEG_MAX_SIZE (0x70008) = 36440436 (matches ProYuv2Jpeg TotalSize)
 #     3) "Special supported size" filter allows ChiCameraType 4 and 14 alongside 5 (exposes 4032x3024 JPEG)
 #   Fix for Portrait Video 3x (HI847 Camera 52):
@@ -37,23 +39,23 @@ patch_and_bind_chi() {
   PH_STOCK="10fb26000000000010fb260000000000"
   PH_MFEV="84fb26000000000084fb260000000000"
 
-  # stock -> tele+p3x+pv3x v4 (T1 @ 0x327b20 [92B], T2 @ 0x327b80 [24B], T3 @ 0x327ba0 [76B], PH[2] = 0x26fbf0)
+  # stock -> tele+p3x+pv3x v5 (T1 @ 0x327b20 [112B], T2 @ 0x327ba0 [24B], T3 @ 0x327bc0 [76B], PH[2] = 0x26fc0c)
   A_H1_DONE="960640f923c60014e15341b9e30319aa"
-  A_H2_DONE="ef6f40b96edb0014a1020054f66b40b9"
-  A_H3_DONE="b01a0794ab1d0714f44f50a9"
-  A_T1_DONE="f06f40b91f120071600000541f3a0071210200543f7300f1830000541008a852f01600b9f01a00b9e02f40f9ff4300d1902e81529045a072f00300b901018052e100a072e203009183008052c0023fd6ff430091e20317aac839ff17"
-  A_T2_DONE="ff1100716092e454ff3900712092e454ff1500718e24ff17"
-  A_T3_DONE="690740b93f050071e101005469ab42290b9881523f010b6b610100548ce580525f010c6b010100546d8304d1a9a942293f010b6b810000540c3281525f010c6bbb019b9ae0031baa44e2f817"
-  A_PH_DONE="f0fb260000000000f0fb260000000000"
+  A_H2_DONE="ef6f40b976db0014a1020054f66b40b9"
+  A_H3_DONE="b01a0794b31d0714f44f50a9"
+  A_T1_DONE="f06f40b91f120071e00000541f3a0071c10200543f7300f1230100541008a852050000143f7300f1a3000054f024865210f0a772f01600b9f01a00b9e02f40f9ff4300d1902e81529045a072f00300b901018052e100a072e203009183008052c0023fd6ff430091e20317aac339ff17"
+  A_T2_DONE="ff1100716091e454ff3900712091e454ff1500718624ff17"
+  A_T3_DONE="690740b93f050071e101005469ab42290b9881523f010b6b610100548ce580525f010c6b010100546d8304d1a9a942293f010b6b810000540c3281525f010c6bbb019b9ae0031baa3ce2f817"
+  A_PH_DONE="0cfc2600000000000cfc260000000000"
 
-  # mfev -> tele+p3x+pv3x v4 (T2 @ 0x327c00 [24B], T1 @ 0x327c20 [92B], T3 @ 0x327c80 [76B], PH[2] = 0x26fcd0)
+  # mfev -> tele+p3x+pv3x v5 (T2 @ 0x327c00 [24B], T1 @ 0x327c20 [112B], T3 @ 0x327ca0 [76B], PH[2] = 0x26fcec)
   B_H1_DONE="960640f963c60014e15341b9e30319aa"
   B_H2_DONE="ef6f40b98edb0014a1020054f66b40b9"
-  B_H3_DONE="b01a0794e31d0714f44f50a9"
-  B_T1_DONE="f06f40b91f120071600000541f3a0071210200543f7300f1830000541008a852f01600b9f01a00b9e02f40f9ff4300d1902e81529045a072f00300b901018052e100a072e203009183008052c0023fd6ff430091e20317aa8839ff17"
+  B_H3_DONE="b01a0794eb1d0714f44f50a9"
+  B_T1_DONE="f06f40b91f120071e00000541f3a0071c10200543f7300f1230100541008a852050000143f7300f1a3000054f024865210f0a772f01600b9f01a00b9e02f40f9ff4300d1902e81529045a072f00300b901018052e100a072e203009183008052c0023fd6ff430091e20317aa8339ff17"
   B_T2_DONE="ff110071608ee454ff390071208ee454ff1500716e24ff17"
-  B_T3_DONE="690740b93f050071e101005469ab42290b9881523f010b6b610100548ce580525f010c6b010100546d8304d1a9a942293f010b6b810000540c3281525f010c6bbb019b9ae0031baa0ce2f817"
-  B_PH_DONE="d0fc260000000000d0fc260000000000"
+  B_T3_DONE="690740b93f050071e101005469ab42290b9881523f010b6b610100548ce580525f010c6b010100546d8304d1a9a942293f010b6b810000540c3281525f010c6bbb019b9ae0031baa04e2f817"
+  B_PH_DONE="ecfc260000000000ecfc260000000000"
 
   cur_h1=$(hex_at "$CHI_DST" 3105424 16)
   cur_h2=$(hex_at "$CHI_DST" 3083716 16)
@@ -61,20 +63,20 @@ patch_and_bind_chi() {
   cur_ph=$(hex_at "$CHI_DST" 208 16)
 
   if [ "$cur_h1" = "$B_H1_DONE" ] && [ "$cur_h2" = "$B_H2_DONE" ] && [ "$cur_h3" = "$B_H3_DONE" ] && [ "$cur_ph" = "$B_PH_DONE" ]; then
-    cur_t1=$(hex_at "$CHI_DST" 3308576 92)
+    cur_t1=$(hex_at "$CHI_DST" 3308576 112)
     cur_t2=$(hex_at "$CHI_DST" 3308544 24)
-    cur_t3=$(hex_at "$CHI_DST" 3308672 76)
+    cur_t3=$(hex_at "$CHI_DST" 3308704 76)
     if [ "$cur_t1" = "$B_T1_DONE" ] && [ "$cur_t2" = "$B_T2_DONE" ] && [ "$cur_t3" = "$B_T3_DONE" ]; then
-      echo "CHI already patched (mfev+tele+p3x+pv3x v4) sha=$(sha256sum "$CHI_DST" | awk '{print $1}')"
+      echo "CHI already patched (mfev+tele+p3x+pv3x v5) sha=$(sha256sum "$CHI_DST" | awk '{print $1}')"
       return 0
     fi
   fi
   if [ "$cur_h1" = "$A_H1_DONE" ] && [ "$cur_h2" = "$A_H2_DONE" ] && [ "$cur_h3" = "$A_H3_DONE" ] && [ "$cur_ph" = "$A_PH_DONE" ]; then
-    cur_t1=$(hex_at "$CHI_DST" 3308320 92)
-    cur_t2=$(hex_at "$CHI_DST" 3308416 24)
-    cur_t3=$(hex_at "$CHI_DST" 3308448 76)
+    cur_t1=$(hex_at "$CHI_DST" 3308320 112)
+    cur_t2=$(hex_at "$CHI_DST" 3308448 24)
+    cur_t3=$(hex_at "$CHI_DST" 3308480 76)
     if [ "$cur_t1" = "$A_T1_DONE" ] && [ "$cur_t2" = "$A_T2_DONE" ] && [ "$cur_t3" = "$A_T3_DONE" ]; then
-      echo "CHI already patched (tele+p3x+pv3x v4) sha=$(sha256sum "$CHI_DST" | awk '{print $1}')"
+      echo "CHI already patched (tele+p3x+pv3x v5) sha=$(sha256sum "$CHI_DST" | awk '{print $1}')"
       return 0
     fi
   fi
@@ -87,29 +89,29 @@ patch_and_bind_chi() {
   case "$cur_ph" in
     "$PH_STOCK")
       base_kind="stock(0x26fb10)"
-      T1_OFF=3308320; T2_OFF=3308416; T3_OFF=3308448
-      H1_BYTES='\x23\xc6\x00\x14'; H2_BYTES='\x6e\xdb\x00\x14'; H3_BYTES='\xab\x1d\x07\x14'
-      T1_BYTES='\xf0\x6f\x40\xb9\x1f\x12\x00\x71\x60\x00\x00\x54\x1f\x3a\x00\x71\x21\x02\x00\x54\x3f\x73\x00\xf1\x83\x00\x00\x54\x10\x08\xa8\x52\xf0\x16\x00\xb9\xf0\x1a\x00\xb9\xe0\x2f\x40\xf9\xff\x43\x00\xd1\x90\x2e\x81\x52\x90\x45\xa0\x72\xf0\x03\x00\xb9\x01\x01\x80\x52\xe1\x00\xa0\x72\xe2\x03\x00\x91\x83\x00\x80\x52\xc0\x02\x3f\xd6\xff\x43\x00\x91\xe2\x03\x17\xaa\xc8\x39\xff\x17'
-      T2_BYTES='\xff\x11\x00\x71\x60\x92\xe4\x54\xff\x39\x00\x71\x20\x92\xe4\x54\xff\x15\x00\x71\x8e\x24\xff\x17'
-      T3_BYTES='\x69\x07\x40\xb9\x3f\x05\x00\x71\xe1\x01\x00\x54\x69\xab\x42\x29\x0b\x98\x81\x52\x3f\x01\x0b\x6b\x61\x01\x00\x54\x8c\xe5\x80\x52\x5f\x01\x0c\x6b\x01\x01\x00\x54\x6d\x83\x04\xd1\xa9\xa9\x42\x29\x3f\x01\x0b\x6b\x81\x00\x00\x54\x0c\x32\x81\x52\x5f\x01\x0c\x6b\xbb\x01\x9b\x9a\xe0\x03\x1b\xaa\x44\xe2\xf8\x17'
-      PH_BYTES='\xf0\xfb\x26\x00\x00\x00\x00\x00\xf0\xfb\x26\x00\x00\x00\x00\x00'
+      T1_OFF=3308320; T2_OFF=3308448; T3_OFF=3308480
+      H1_BYTES='\x23\xc6\x00\x14'; H2_BYTES='\x76\xdb\x00\x14'; H3_BYTES='\xb3\x1d\x07\x14'
+      T1_BYTES='\xf0\x6f\x40\xb9\x1f\x12\x00\x71\xe0\x00\x00\x54\x1f\x3a\x00\x71\xc1\x02\x00\x54\x3f\x73\x00\xf1\x23\x01\x00\x54\x10\x08\xa8\x52\x05\x00\x00\x14\x3f\x73\x00\xf1\xa3\x00\x00\x54\xf0\x24\x86\x52\x10\xf0\xa7\x72\xf0\x16\x00\xb9\xf0\x1a\x00\xb9\xe0\x2f\x40\xf9\xff\x43\x00\xd1\x90\x2e\x81\x52\x90\x45\xa0\x72\xf0\x03\x00\xb9\x01\x01\x80\x52\xe1\x00\xa0\x72\xe2\x03\x00\x91\x83\x00\x80\x52\xc0\x02\x3f\xd6\xff\x43\x00\x91\xe2\x03\x17\xaa\xc3\x39\xff\x17'
+      T2_BYTES='\xff\x11\x00\x71\x60\x91\xe4\x54\xff\x39\x00\x71\x20\x91\xe4\x54\xff\x15\x00\x71\x86\x24\xff\x17'
+      T3_BYTES='\x69\x07\x40\xb9\x3f\x05\x00\x71\xe1\x01\x00\x54\x69\xab\x42\x29\x0b\x98\x81\x52\x3f\x01\x0b\x6b\x61\x01\x00\x54\x8c\xe5\x80\x52\x5f\x01\x0c\x6b\x01\x01\x00\x54\x6d\x83\x04\xd1\xa9\xa9\x42\x29\x3f\x01\x0b\x6b\x81\x00\x00\x54\x0c\x32\x81\x52\x5f\x01\x0c\x6b\xbb\x01\x9b\x9a\xe0\x03\x1b\xaa\x3c\xe2\xf8\x17'
+      PH_BYTES='\x0c\xfc\x26\x00\x00\x00\x00\x00\x0c\xfc\x26\x00\x00\x00\x00\x00'
       H1_DONE="$A_H1_DONE"; H2_DONE="$A_H2_DONE"; H3_DONE="$A_H3_DONE"; T1_DONE="$A_T1_DONE"; T2_DONE="$A_T2_DONE"; T3_DONE="$A_T3_DONE"; PH_DONE="$A_PH_DONE"
       ;;
     "$PH_MFEV")
       base_kind="mfev(0x26fb84)"
-      T1_OFF=3308576; T2_OFF=3308544; T3_OFF=3308672
-      H1_BYTES='\x63\xc6\x00\x14'; H2_BYTES='\x8e\xdb\x00\x14'; H3_BYTES='\xe3\x1d\x07\x14'
-      T1_BYTES='\xf0\x6f\x40\xb9\x1f\x12\x00\x71\x60\x00\x00\x54\x1f\x3a\x00\x71\x21\x02\x00\x54\x3f\x73\x00\xf1\x83\x00\x00\x54\x10\x08\xa8\x52\xf0\x16\x00\xb9\xf0\x1a\x00\xb9\xe0\x2f\x40\xf9\xff\x43\x00\xd1\x90\x2e\x81\x52\x90\x45\xa0\x72\xf0\x03\x00\xb9\x01\x01\x80\x52\xe1\x00\xa0\x72\xe2\x03\x00\x91\x83\x00\x80\x52\xc0\x02\x3f\xd6\xff\x43\x00\x91\xe2\x03\x17\xaa\x88\x39\xff\x17'
+      T1_OFF=3308576; T2_OFF=3308544; T3_OFF=3308704
+      H1_BYTES='\x63\xc6\x00\x14'; H2_BYTES='\x8e\xdb\x00\x14'; H3_BYTES='\xeb\x1d\x07\x14'
+      T1_BYTES='\xf0\x6f\x40\xb9\x1f\x12\x00\x71\xe0\x00\x00\x54\x1f\x3a\x00\x71\xc1\x02\x00\x54\x3f\x73\x00\xf1\x23\x01\x00\x54\x10\x08\xa8\x52\x05\x00\x00\x14\x3f\x73\x00\xf1\xa3\x00\x00\x54\xf0\x24\x86\x52\x10\xf0\xa7\x72\xf0\x16\x00\xb9\xf0\x1a\x00\xb9\xe0\x2f\x40\xf9\xff\x43\x00\xd1\x90\x2e\x81\x52\x90\x45\xa0\x72\xf0\x03\x00\xb9\x01\x01\x80\x52\xe1\x00\xa0\x72\xe2\x03\x00\x91\x83\x00\x80\x52\xc0\x02\x3f\xd6\xff\x43\x00\x91\xe2\x03\x17\xaa\x83\x39\xff\x17'
       T2_BYTES='\xff\x11\x00\x71\x60\x8e\xe4\x54\xff\x39\x00\x71\x20\x8e\xe4\x54\xff\x15\x00\x71\x6e\x24\xff\x17'
-      T3_BYTES='\x69\x07\x40\xb9\x3f\x05\x00\x71\xe1\x01\x00\x54\x69\xab\x42\x29\x0b\x98\x81\x52\x3f\x01\x0b\x6b\x61\x01\x00\x54\x8c\xe5\x80\x52\x5f\x01\x0c\x6b\x01\x01\x00\x54\x6d\x83\x04\xd1\xa9\xa9\x42\x29\x3f\x01\x0b\x6b\x81\x00\x00\x54\x0c\x32\x81\x52\x5f\x01\x0c\x6b\xbb\x01\x9b\x9a\xe0\x03\x1b\xaa\x0c\xe2\xf8\x17'
-      PH_BYTES='\xd0\xfc\x26\x00\x00\x00\x00\x00\xd0\xfc\x26\x00\x00\x00\x00\x00'
+      T3_BYTES='\x69\x07\x40\xb9\x3f\x05\x00\x71\xe1\x01\x00\x54\x69\xab\x42\x29\x0b\x98\x81\x52\x3f\x01\x0b\x6b\x61\x01\x00\x54\x8c\xe5\x80\x52\x5f\x01\x0c\x6b\x01\x01\x00\x54\x6d\x83\x04\xd1\xa9\xa9\x42\x29\x3f\x01\x0b\x6b\x81\x00\x00\x54\x0c\x32\x81\x52\x5f\x01\x0c\x6b\xbb\x01\x9b\x9a\xe0\x03\x1b\xaa\x04\xe2\xf8\x17'
+      PH_BYTES='\xec\xfc\x26\x00\x00\x00\x00\x00\xec\xfc\x26\x00\x00\x00\x00\x00'
       H1_DONE="$B_H1_DONE"; H2_DONE="$B_H2_DONE"; H3_DONE="$B_H3_DONE"; T1_DONE="$B_T1_DONE"; T2_DONE="$B_T2_DONE"; T3_DONE="$B_T3_DONE"; PH_DONE="$B_PH_DONE"
       ;;
     *) echo "SKIP CHI patch: unexpected PH[2] sizes ($cur_ph)"; return 1 ;;
   esac
 
   # Ensure target trampoline area is zeroed
-  z1=$(hex_at "$CHI_DST" "$T1_OFF" 92)
+  z1=$(hex_at "$CHI_DST" "$T1_OFF" 112)
   z2=$(hex_at "$CHI_DST" "$T2_OFF" 24)
   z3=$(hex_at "$CHI_DST" "$T3_OFF" 76)
   case "$z1$z2$z3" in
@@ -133,7 +135,7 @@ patch_and_bind_chi() {
     printf '$H1_BYTES' | dd of='$WORK_TMP' bs=1 seek=3105428 count=4 conv=notrunc 2>/dev/null &&
     printf '$H2_BYTES' | dd of='$WORK_TMP' bs=1 seek=3083720 count=4 conv=notrunc 2>/dev/null &&
     printf '$H3_BYTES' | dd of='$WORK_TMP' bs=1 seek=1443060 count=4 conv=notrunc 2>/dev/null &&
-    printf '$T1_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T1_OFF count=92 conv=notrunc 2>/dev/null &&
+    printf '$T1_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T1_OFF count=112 conv=notrunc 2>/dev/null &&
     printf '$T2_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T2_OFF count=24 conv=notrunc 2>/dev/null &&
     printf '$T3_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T3_OFF count=76 conv=notrunc 2>/dev/null &&
     printf '$PH_BYTES' | dd of='$WORK_TMP' bs=1 seek=208 count=16 conv=notrunc 2>/dev/null
@@ -142,7 +144,7 @@ patch_and_bind_chi() {
   v_h1=$(hex_at "$WORK_TMP" 3105424 16)
   v_h2=$(hex_at "$WORK_TMP" 3083716 16)
   v_h3=$(hex_at "$WORK_TMP" 1443056 12)
-  v_t1=$(hex_at "$WORK_TMP" "$T1_OFF" 92)
+  v_t1=$(hex_at "$WORK_TMP" "$T1_OFF" 112)
   v_t2=$(hex_at "$WORK_TMP" "$T2_OFF" 24)
   v_t3=$(hex_at "$WORK_TMP" "$T3_OFF" 76)
   v_ph=$(hex_at "$WORK_TMP" 208 16)
@@ -160,7 +162,7 @@ patch_and_bind_chi() {
     (mount -o remount,bind,ro '$CHI_DST' 2>/dev/null || true)
   " || { echo "CHI bind failed"; return 1; }
 
-  echo "CHI patched OK (v4) from $base_kind sha=$(nsenter -t 1 -m -- sha256sum "$CHI_DST" | awk '{print $1}')"
+  echo "CHI patched OK (v5) from $base_kind sha=$(nsenter -t 1 -m -- sha256sum "$CHI_DST" | awk '{print $1}')"
 
   OLD_P=$(pidof vendor.samsung.hardware.camera.provider@4.0-service_64 2>/dev/null)
   OLD_C=$(pidof cameraserver 2>/dev/null)

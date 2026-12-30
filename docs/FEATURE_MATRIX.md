@@ -1,12 +1,12 @@
 # Feature Matrix & Mainline Comparison (`r8q` / `SamsungCamera 17.0.00.43`)
 
-## 1. Active in `v0.7-test` (`125` entries in `module/files/extra_features.xml`; `124` in pure-script builds)
+## 1. Active in `v0.7.1` (`125` entries in `module/files/extra_features.xml`; `124` in pure-script builds)
 
 ### High-Speed, Pro Telephoto & Portrait `3×`
 | Flag | Status | Notes |
 | :--- | :--- | :--- |
-| `SUPPORT_BACK_TELE_PRO` | Verified | Works with `com.qti.chi.override.so` patch (`service.sh v4`): Pro Photo `4032×3024` JPEGs (`1.5–2.3 MB`) and Pro Video `4K30` (`30.02 fps`). |
-| `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE` + `SUPPORT_BACK_DUAL_PORTRAIT` | Verified (UI & capture; dark-room bokeh untested) | Uses `DualBokehPhotoMaker` / `dual_bokeh.samsung.v1_1` (avoids crashing `PortraitZoomPhotoMaker` / `v2`). Paired with `service.sh v4`: **Portrait Photo `3×` (`Cam 21`)** shows `1 \| 3×`, `ARCSOFT_DUAL_CAMERA zoomRatio = 3.000000`, `4032×3024` JPEG (`1.89 MB`; dark room hit fallback `-28`). **Portrait Video `3×` (`Cam 52`)** uses `T3` (`FindBestSensorMode` `0x1604F4`, `HI847 modeIndex:1 → 0`, `3264×2448`), recorded `1920×1080` `HEVC` (`102` frames, `29.7 fps`, zero crash; dark desk `120 KB`). |
+| `SUPPORT_BACK_TELE_PRO` | Verified (cold-boot `v5`) | Works with `com.qti.chi.override.so` patch (`service.sh v5`): `T1` sets `availableMinDigitalZoomList[5..6] = 1.0015f` on `Cam 52` (`zoomRatio = 1.001`, `SCALER_CROP_REGION = Rect(2, 1 - 3262, 2447)` = `3260×2446`, **0.12% crop**, fixing the old `3.0f` 3× digital crop; UI label reads `Telephoto 1.0×`). Pro Photo `4032×3024` JPEGs (`1.5–2.3 MB`) and Pro Video `UHD 30` (`30.02 fps`). |
+| `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE` + `SUPPORT_BACK_DUAL_PORTRAIT` | Verified (UI & capture; dark-room bokeh untested) | Uses `DualBokehPhotoMaker` / `dual_bokeh.samsung.v1_1` (avoids crashing `PortraitZoomPhotoMaker` / `v2`). Paired with `service.sh v5`: **Portrait Photo `3×` (`Cam 21`)** keeps `3.0f` in `T1` (`1 \| 3×`, `ARCSOFT_DUAL_CAMERA zoomRatio = 3.000000`, `4032×3024` JPEG `1.89 MB`; dark room hit fallback `-28` and earlier JPEG recorded `EXIF.DigitalZoomRatio: 2.0`). **Portrait Video `3×` (`Cam 52`)** uses `T3` (`FindBestSensorMode` `0x1604F4`, `HI847 modeIndex:1 → 0`, `3264×2448`), recorded `1920×1080` `HEVC` (`102` frames, `29.7 fps`, zero crash; dark desk `120 KB`). |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_120FPS` | Verified | Selects stock `IMX555` `modeIndex:6` (`4032×2268 @ 120 fps`) in Video, Pro Video, and Slow Motion. Slow Motion (`20261230_031621.mp4`, `96.7 MB`, `14.18 s`): `HEVC Main`, `54.0 Mbps`, `1,563` frames, `8.489 ms` median (`~117.80 fps`), `114.73 fps` steady avg, `87/87` unique frames (`0` dups). Pro Video `10-bit` (`20261230_031641.mp4`, `17.5 MB`): `HEVC Main 10` (`yuv420p10le`, `BT.2020`), `66.8 Mbps`, `8.489 ms` median, `108.92 fps` steady avg, `87/87` unique frames (`0` dups). |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` | Verified (Slow Motion) | Scoped to `supported-mode="slow_motion"` (excluded from `pro_video` because `Ld8/r;` omits `value=13` from `BACK_CAMCORDER_PRO_RESOLUTION`). Unlocks `FHD 240` (`1/8 speed slow motion`) alongside `UHD 120` & `FHD 120` in Slow Motion → Video size. Test clip (`20261230_031228.mp4`): `1920×1080` `HEVC Main`, `com.android.capture.fps=240.000000`, `OMX-VENC avg. fps 240.73–240.92`, `3,877` frames (`129.3 s` @ `30 fps` playback = `16.16 s` real capture), `0` adjacent duplicate frames across `t=20s` (`83/83`), `t=60s` (`83/83`), and `t=100s` (`84/84`); zero crashes. |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_120FPS` | Verified | Video, Pro Video, and Slow Motion. `1920×1080`, `HEVC Main 10` (`BT.2020`), `87.41 Mbps`, `115.63 fps` avg (`408` frames). |
@@ -42,7 +42,7 @@
 | `SUPPORT_PORTRAIT_SEAMLESS_ZOOM`, `SUPPORT_PORTRAIT_CROP_ZOOM_X2`, `SUPPORT_BOKEH_LENS_TYPE_CHANGE` | Routed Portrait Photo to `PortraitZoomPhotoMaker` → `SecDualBokehNode` (`v2`) `setEntryMode` `NullPointerException`. This ROM only registers `dual_bokeh.samsung.v1_1`. |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1440`, `FRONT_..._1920X1440`, `BACK_/FRONT_..._3840X2880` | SamsungCamera `17.0.00.43` has no `3:4` / `4:3` video ratio toggle. |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` (in `pro_video`) | `Ld8/r;` (`KeyCommandIdMap`) omits `value = 13` (`FHD_240`) from `BACK_CAMCORDER_PRO_RESOLUTION`, crashing Pro Video Quick Controls (`KeyCommandIdMap not contain key = BACK_CAMCORDER_PRO_RESOLUTION, value = 13`). Fixed by scoping `1920X1080_240FPS` to `supported-mode="slow_motion"`, where `BACK_CAMCORDER_SLOW_MOTION_RESOLUTION` maps `value = 13` → `BACK_SLOW_MOTION_RESOLUTION_FHD_240` (`429`). |
-| `SUPPORT_BACK_PORTRAIT_TELE_DUAL`, `SUPPORT_BACK_PORTRAIT_VIDEO_TELE_DUAL` | Superseded in `v0.7-test`: Portrait Photo `3×` (`Cam 21`) & Portrait Video `3×` (`Cam 52`) now work via `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE` + `SUPPORT_BACK_DUAL_PORTRAIT` + `service.sh v4` (`T1`/`T2`/`T3`). |
+| `SUPPORT_BACK_PORTRAIT_TELE_DUAL`, `SUPPORT_BACK_PORTRAIT_VIDEO_TELE_DUAL` | Superseded in `v0.7.x`: Portrait Photo `3×` (`Cam 21`) & Portrait Video `3×` (`Cam 52`) now work via `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE` + `SUPPORT_BACK_DUAL_PORTRAIT` + `service.sh v5` (`T1`/`T2`/`T3`). |
 
 ---
 
@@ -50,7 +50,7 @@
 
 Audited against live `camdump.txt`, `/vendor/etc/media_codecs_kona.xml`, `/vendor/etc/media_profiles_vendor.xml`, and `com.samsung.sensormodule.*.bin` (`2026-12-30`):
 
-| Capability | `samsung-sm8250-aosp-mainline` | One UI 9.0 + `v0.6-test` | Notes |
+| Capability | `samsung-sm8250-aosp-mainline` | One UI 9.0 + `v0.7.1` | Notes |
 | :--- | :---: | :---: | :--- |
 | Main `4K120` (`IMX555`) | Yes (`4032×2268@120`, rev 48) | **Yes** (`3840×2160`, 10-bit `BT.2020`, `modeIndex:6`) | Venus `OMX.qcom.video.encoder.hevc` already supports `8192×8192` / `3.92M` blocks/s / `performance-point-3840x2160=120`. |
 | Main `1080p120` | Yes | **Yes** (10-bit `BT.2020`) | Verified `115.63 fps` avg. |

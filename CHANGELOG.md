@@ -1,6 +1,15 @@
 # Changelog
 
-## v0.7-test (2026-12-30) — Draft pre-release
+## v0.7.1 (2026-12-30)
+- **Fixed Pro / Pro Video `3×` Telephoto over-zoom (`module/service.sh` `v5`):**
+  - Previously, setting `availableMinDigitalZoomList[5..6] = 3.0f` on `Cam 52` (`ChiCameraType == 4`) also made `SamsungCamera 17.0.00.43` (`Lp8/n1.b()` → `Lxd/i.d()` → `Lx8/p.n()` / `Lud/p.o1()`) send `samsung.android.scaler.zoomRatio = 3.0` and `SCALER_CROP_REGION = Rect(1088, 816 - 2176, 1632)` (`1088×816`), applying a 3× digital crop on top of the 3× optical lens.
+  - Verified live that `1.0f` collides with Main (`NORMAL = 1000`) and drops the `T` button, while `1.0078125f` keeps `T` (`3240×2430`) but changes Portrait to `1 | 1×` when shared with `Cam 21`.
+  - Split trampoline `T1` by `ChiCameraType` (both `stock` `PH[2]=0x26fc0c` and `mfev` `PH[2]=0x26fcec` layouts, `112 B`):
+    - `ChiCameraType == 4` (`Cam 52`, Pro & Pro Video `T`): **`1.0015f`** (`0x3f803127`, `zl=1001`) → `zoomRatio = 1.001`, `SCALER_CROP_REGION = Rect(2, 1 - 3262, 2447)` (**`3260×2446`, 0.12% crop**, true uncropped `3×` optical; UI label reads `Telephoto 1.0×`).
+    - `ChiCameraType == 14` (`Cam 21`, Portrait `3×`): keeps **`3.0f`** (`0x40400000`) so Portrait retains `1 | 3×` and `ARCSOFT_DUAL_CAMERA zoomRatio = 3.000000`.
+- **Cold-boot verified** on `SM-G781B` (Raito ROM, `mfev` base, `CHI` SHA `86ef46bc...`, `libvdis_interface.so` SHA `816a8df8...`, `boot_fail = 0`, single clean tmpfs mounts, zero camera tombstones). Verified Pro `T`, Pro Video `UHD 30 T` (`LOG` off), and Portrait `3×` post-boot.
+
+## v0.7-test (2026-12-30) — Pre-release
 - Added **Portrait Photo `3×`** (`Cam 21` = `BACK_TELE_DUAL_PORTRAIT`): enabled `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE="true"` and `SUPPORT_BACK_DUAL_PORTRAIT="true"` in `module/files/extra_features.xml` (`125` `<local>` entries; `124` merged at runtime in pure-script builds when `libvdis_interface.so` is absent). Uses `DualBokehPhotoMaker` / `dual_bokeh.samsung.v1_1` rather than the crashing `PortraitZoomPhotoMaker` (`v2`) path.
 - Upgraded `module/service.sh` to **`v4`** (supports both `stock 0x26fb10` and `mfev 0x26fb84` bases, idempotent, `sh -n` clean):
   - `T1` + `T2` now match both `ChiCameraType == 4` (`Cam 52`) and `ChiCameraType == 14` (`Cam 21`), lifting `Cam 21`'s JPEG cap from `2288×1080` to **`4032×3024`**, setting `availableMinDigitalZoomList[5..6] = 3.0f` (`zoomRatio = 3.0`), and keeping `ANDROID_JPEG_MAX_SIZE = 36440436`.
