@@ -1,9 +1,11 @@
 # Feature Matrix & Mainline Comparison (`r8q` / `SamsungCamera 17.0.00.43`)
 
-## 1. Active in `v0.7.1` (`125` entries in `module/files/extra_features.xml`; `124` in pure-script builds)
+## 1. Active in `v0.7.2` (`126` entries in `module/files/extra_features.xml`; `125` in pure-script builds)
 
 ### High-Speed, Pro Telephoto & Portrait `3×`
 | Flag | Status | Notes |
+| :--- | :--- | :--- |
+| `SUPPORT_BACK_WIDE_NORMAL_DUAL_PORTRAIT_VIDEO` | Verified (preview + `.mp4`) | Switches Portrait Video `1×` (`Lte/f1`) from single `Cam 0` (`nCameraMode=1`, face-only) to `BACK_NORMAL_DUAL_PORTRAIT` (**`Cam 23`**, Main + UW stereo pair, `MultiLiveFocus VIDEO CASE`, `760`-byte `TripleZTCalibration_uw.bin`, `Shift[0]=13.35 mm`, **`nCameraMode=5` / `DUALHYBRID`**, `~19–20 ms/frame`). **`Blur` (`i32Effect=1`)** works on non-face objects (`Ready`, `ARCVRF_Process ret=0`, `m_nDepthFitCount=123`, `m_nDepthNotFitCount=0`; recorded `1920×1080` `HEVC Main`, `bt709`, `29.65 fps`, `10.35 Mbps`, `104` frames, `3.51 s`). `Big circle` (`2`), `Glitch` (`3`), and `Colour point` (`6`) stay face-gated (`Find a subject to focus on.`). Zero regression on Portrait Video `1× → T → 1×` or Portrait Photo `1×/3×`. |
 | :--- | :--- | :--- |
 | `SUPPORT_BACK_TELE_PRO` | Verified (cold-boot `v5`) | Works with `com.qti.chi.override.so` patch (`service.sh v5`): `T1` sets `availableMinDigitalZoomList[5..6] = 1.0015f` on `Cam 52` (`zoomRatio = 1.001`, `SCALER_CROP_REGION = Rect(2, 1 - 3262, 2447)` = `3260×2446`, **0.12% crop**, fixing the old `3.0f` 3× digital crop; UI label reads `Telephoto 1.0×`). Pro Photo `4032×3024` JPEGs (`1.5–2.3 MB`) and Pro Video `UHD 30` (`30.02 fps`). |
 | `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE` + `SUPPORT_BACK_DUAL_PORTRAIT` | Verified (UI & capture; dark-room bokeh untested) | Uses `DualBokehPhotoMaker` / `dual_bokeh.samsung.v1_1` (avoids crashing `PortraitZoomPhotoMaker` / `v2`). Paired with `service.sh v5`: **Portrait Photo `3×` (`Cam 21`)** keeps `3.0f` in `T1` (`1 \| 3×`, `ARCSOFT_DUAL_CAMERA zoomRatio = 3.000000`, `4032×3024` JPEG `1.89 MB`; dark room hit fallback `-28` and earlier JPEG recorded `EXIF.DigitalZoomRatio: 2.0`). **Portrait Video `3×` (`Cam 52`)** uses `T3` (`FindBestSensorMode` `0x1604F4`, `HI847 modeIndex:1 → 0`, `3264×2448`), recorded `1920×1080` `HEVC` (`102` frames, `29.7 fps`, zero crash; dark desk `120 KB`). |
@@ -42,7 +44,8 @@
 | `SUPPORT_PORTRAIT_SEAMLESS_ZOOM`, `SUPPORT_PORTRAIT_CROP_ZOOM_X2`, `SUPPORT_BOKEH_LENS_TYPE_CHANGE` | Routed Portrait Photo to `PortraitZoomPhotoMaker` → `SecDualBokehNode` (`v2`) `setEntryMode` `NullPointerException`. This ROM only registers `dual_bokeh.samsung.v1_1`. |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1440`, `FRONT_..._1920X1440`, `BACK_/FRONT_..._3840X2880` | SamsungCamera `17.0.00.43` has no `3:4` / `4:3` video ratio toggle. |
 | `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS` (in `pro_video`) | `Ld8/r;` (`KeyCommandIdMap`) omits `value = 13` (`FHD_240`) from `BACK_CAMCORDER_PRO_RESOLUTION`, crashing Pro Video Quick Controls (`KeyCommandIdMap not contain key = BACK_CAMCORDER_PRO_RESOLUTION, value = 13`). Fixed by scoping `1920X1080_240FPS` to `supported-mode="slow_motion"`, where `BACK_CAMCORDER_SLOW_MOTION_RESOLUTION` maps `value = 13` → `BACK_SLOW_MOTION_RESOLUTION_FHD_240` (`429`). |
-| `SUPPORT_BACK_PORTRAIT_TELE_DUAL`, `SUPPORT_BACK_PORTRAIT_VIDEO_TELE_DUAL` | Superseded in `v0.7.x`: Portrait Photo `3×` (`Cam 21`) & Portrait Video `3×` (`Cam 52`) now work via `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE` + `SUPPORT_BACK_DUAL_PORTRAIT` + `service.sh v5` (`T1`/`T2`/`T3`). |
+| `SUPPORT_BACK_PORTRAIT_TELE_DUAL` | Superseded | Portrait Photo `3×` (`Cam 21`) now works via `SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE` + `SUPPORT_BACK_DUAL_PORTRAIT` + `service.sh v5` (`T1`/`T2`). |
+| `SUPPORT_BACK_PORTRAIT_VIDEO_TELE_DUAL` | Untested candidate | Portrait Video `T` (`3×`) currently opens single-cam `Cam 52` (`T3`, face-only); `Le5/f` checks `SUPPORT_BACK_PORTRAIT_VIDEO_TELE_DUAL` + `BACK_TELE_CAMERA_ID`, so enabling `Cam 21` dual-cam for Portrait Video `3×` is not yet tested and not shipped in `v0.7.2`. |
 
 ---
 
@@ -61,7 +64,7 @@ Audited against live `camdump.txt`, `/vendor/etc/media_codecs_kona.xml`, `/vendo
 | OpenGate 4:3 video | Yes (Aperture) | **HAL-ready** (3rd-party Camera2 app) | `CAM 0` (`4032×3024`), `CAM 2` (`4000×3000`), `CAM 52` (`3264×2448`), `CAM 1` (`3264×2448`) all expose `fmt 34` `PRIVATE` outputs. SamsungCamera lacks a `3:4` video ratio button. |
 | Front `6K30` (`6528×3672`) | Yes (`vanadium/mainline` `7.4.0` commit `29c8edc` adds `imx616_6528x3672_regs[]` + `1028`/`1108 MHz` link freq; `Aperture` + `v4l2_codec2` H.264 L6.0) | **No** | Stock `1_sony_imx616.bin` / `12_sony_imx616_full.bin` lack a `6528×3672@30` readout mode (`6528×4896` is photo-only). Mainline's `imx616` table is not drop-in usable on One UI `4.19` (`sensormodule` rebuild + `CHI` stream config + 3rd-party Camera2 app required). |
 | Torch brightness control | Yes | **Yes** | `TORCH_BRIGHTNESS_LEVEL=TRUE`. |
-| HDR / Night / Portrait / Expert RAW / `LOG` | Basic GPU-ISP HDR (`H.264` only, no HEVC 10-bit / HDR10+ / EIS / VDIS) | **Yes** | ArcSoft `mfhdr.v3`/`llhdr.v3`, `super_night.mpi.v2`, Camera Assistant, Portrait Photo/Video `3×`, `LOG` toggle (`FHD60`/`UHD30` working; see `LOG` matrix above). |
+| HDR / Night / Portrait / Expert RAW / `LOG` | Basic GPU-ISP HDR (`H.264` only, no HEVC 10-bit / HDR10+ / EIS / VDIS) | **Yes** | ArcSoft `mfhdr.v3`/`llhdr.v3`, `super_night.mpi.v2`, Camera Assistant, Portrait Photo/Video `3×`, dual-cam non-face Portrait Video `Blur` (`1×`), `LOG` toggle (`FHD60`/`UHD30` working; see `LOG` matrix above). |
 
 ---
 

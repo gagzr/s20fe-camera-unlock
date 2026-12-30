@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.7.2 (2026-12-30)
+- **Added Portrait Video non-face / cinematic stereo-depth Blur (`1×`, `Cam 23`):**
+  - Enabled `SUPPORT_BACK_WIDE_NORMAL_DUAL_PORTRAIT_VIDEO="true"` in `module/files/extra_features.xml` (`126` entries total; `125` applied in pure-script builds when `files/libvdis_interface.so` is absent).
+  - Switches Portrait Video `1×` (`Lte/f1`) from single-camera `Cam 0` (`nCameraMode = 1`, face-only human segmentation) to `BACK_NORMAL_DUAL_PORTRAIT` (**`Cam 23`**, physical IDs `[0, 2]` = Main + Ultrawide), activating `chxsecusecasemultilivefocus.cpp` (`LiveFocusRealtimePreview0/1` + `LiveFocusOfflineVideo`), loading the device's factory `760`-byte wide/ultra calibration (`TripleZTCalibration_uw.bin`, `Shift[0] = 13.35 mm`, `return 0`), and running `ArcSoft_Video_Effect_Wrapper` in **`nCameraMode = 5` (`DUALHYBRID`)** / `ARC_DCVR_Process` (`~19–20 ms/frame`, `requestedCameraNum(2)`).
+  - **No `.so` patch, APK mod, or external firmware needed** — uses `r8q`'s built-in OpenCL stereo-depth engine (`libarcsoft_aieffectpk_video_bokeh.so`).
+  - **Verified live on non-face scene (preview + recorded `.mp4`):**
+    - `Blur` (`i32Effect=1`, Effect strength `5`): yellow **`Ready`** (`ARCVRF_Process ret = 0`, `m_nDepthFitCount = 123`, `m_nDepthNotFitCount = 0`).
+    - Encoded video: `1920×1080`, `HEVC Main`, `yuv420p`, `bt709`, `29.65 fps` avg, `104` frames, `3.51 s`, `10.35 Mbps` (`4,536,501 B`) — confirmed sharp foreground object and gradual stereo-depth background blur.
+    - Regression-checked with `vendor.uniplugin.videoeffect.log=0`: Portrait Video `1× → T (Cam 52) → 1× (Cam 23)` and Portrait Photo `1× (Cam 23)` / `3× (Cam 21, zoomRatio = 3.000000)` clean, zero new tombstones.
+  - **Effect limits:** `Big circle` (`i32Effect=2`), `Glitch` (`i32Effect=3`), and `Colour point` (`i32Effect=6`) remain face-gated (`Find a subject to focus on.`). Portrait Video `T` (`3×`) still uses single-camera `Cam 52` (face-only).
+
 ## v0.7.1 (2026-12-30)
 - **Fixed Pro / Pro Video `3×` Telephoto over-zoom (`module/service.sh` `v5`):**
   - Previously, setting `availableMinDigitalZoomList[5..6] = 3.0f` on `Cam 52` (`ChiCameraType == 4`) also made `SamsungCamera 17.0.00.43` (`Lp8/n1.b()` → `Lxd/i.d()` → `Lx8/p.n()` / `Lud/p.o1()`) send `samsung.android.scaler.zoomRatio = 3.0` and `SCALER_CROP_REGION = Rect(1088, 816 - 2176, 1632)` (`1088×816`), applying a 3× digital crop on top of the 3× optical lens.
