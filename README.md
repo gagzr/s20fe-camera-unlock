@@ -2,6 +2,8 @@
 
 Unlocks hidden Stock Camera (`17.0.00.43`) and Camera Assistant (`5.0.00.7`) features on the **Galaxy S20 FE 5G (`r8q`, SM-G781B)** running One UI 9.x custom ROMs — **without modifying `SamsungCamera.apk`, `floating_feature.xml`, `/system`, or `/vendor` on disk**, and **without bundling any proprietary APK or vendor `.so` binaries**.
 
+> **Merged upstream:** Core unlocks (`CHI v6` `T1`–`T4`, Expert RAW `T`, `3×` Pro/Pro Video & Portrait, Portrait Video `1×`/`3×`, `4K120`, `1080p120`/`240`) are now built into **Raito ROM `1.0.3+`** via [`s20fe-oneui9#8`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/8), [`#9`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/9), and [`s20fe-kernel#3`](https://github.com/YatogamiRaito/s20fe-kernel/pull/3) — on `1.0.3+`, this module is only needed for the extra software toggles or optional `src/hlock_v10.c` shim.
+
 > **Status:** `v0.7.3` — tested live on Raito ROM (One UI 9.0 / Android 17, `SM-G781B`, KernelSU + SuSFS `OPEN_REDIRECT`) on both `service.sh v6` and the exact `rom/patch_chi_tele_dyn.py` binary; `service.sh v5` cold-boot verified in `v0.7.1`.
 
 ## Highlights
