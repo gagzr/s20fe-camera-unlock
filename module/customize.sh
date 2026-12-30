@@ -1,9 +1,10 @@
 #!/system/bin/sh
-# S20 FE Camera Extras (r8q) v0.6-test - installer helper
+# S20 FE Camera Extras (r8q) - installer helper
 command -v ui_print >/dev/null 2>&1 || ui_print() { echo "$@"; }
 command -v abort >/dev/null 2>&1 || abort() { echo "$@"; exit 1; }
 
-ui_print "- Installing S20 FE Camera Extras (r8q) v0.6-test"
+VER=$(sed -n 's/^version=//p' "$MODPATH/module.prop" 2>/dev/null)
+ui_print "- Installing S20 FE Camera Extras (r8q) ${VER:-unknown}"
 
 ABI=$(getprop ro.product.cpu.abi 2>/dev/null)
 case "$ABI" in

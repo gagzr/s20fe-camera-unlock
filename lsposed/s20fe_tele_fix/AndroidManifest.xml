@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.gagzr.s20fetelefix"
+    android:versionCode="3"
+    android:versionName="1.0.2">
+
+    <uses-sdk
+        android:minSdkVersion="33"
+        android:targetSdkVersion="35" />
+
+    <application
+        android:allowBackup="false"
+        android:hasCode="true"
+        android:label="S20 FE Telephoto Fix">
+
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="Fixes r8q Cam 52 native 3264x2448 JPEG, uncropped zoomRatio, and Telephoto 3.0x caption on SamsungCamera 17.0.00.43" />
+        <meta-data
+            android:name="xposedminversion"
+            android:value="82" />
+        <meta-data
+            android:name="xposedscope"
+            android:resource="@array/xposed_scope" />
+    </application>
+</manifest>

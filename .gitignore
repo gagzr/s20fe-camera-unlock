@@ -20,6 +20,7 @@
 
 # Build / runtime artifacts
 dist/
+build/
 boot.log
 pfd.log
 service.log

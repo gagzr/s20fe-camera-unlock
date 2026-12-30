@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.9 (2026-12-31)
+- **Added `S20FETeleFix` `v1.0.2` LSPosed / Vector companion module (`lsposed/s20fe_tele_fix/` + `scripts/build_lsposed.py`):**
+  - **Native `3264×2448` JPEG on Stock Pro `T` (`Cam 52`, `4:3`):** hooks `Lvc/j.i(Ll9/x;)I` to return `RESOLUTION_3264X2448` (`id=0`) when `BACK_CAMERA_RESOLUTION` is `4032×3024` or `4000×3000`, matching Expert RAW without modifying `SamsungCamera.apk`. Non-4:3 ratios keep Samsung's default.
+  - **True `0%` crop on `Cam 52`:** scopes `Lu8/p.c(CaptureRequest.Key, Object)` inside `Lx8/p.n`, `Lwc/m.w1`, and `Lud/p.o1` (only when `CamCapability.a()` is `"52"`, leaving `Cam 21` Portrait `3×` untouched), reading `SemCameraCharacteristics.s0` (`availableMinDigitalZoomList[5]`) to clamp `1.001f → 1.0f` and restore full `Rect(0, 0 - 3264, 2448)` (also handles future clean `3.0f` CHI by dividing outgoing `zoomRatio` by `3.0f`).
+  - **Real `"Telephoto 3.0×"` caption:** hooks `Lv9/k.run()` (`mode == 0`) to replace the relative formatted numeric token (`1.0 → 3.0`) in-place via `SpannableStringBuilder` on both `ZoomTextView` text and `contentDescription`, preserving Samsung's bold span, LTR mark, and `×` suffix.
+  - **Portrait Video `1 | 3×` button label fix:** hooks `ZoomLensTextButton.setText(int)` for `BACK_CAMERA_VIDEO_BOKEH_LENS_TYPE_TELE` (`1001 → 3000` display only, keeping stored `zoomValue = 1001` so taps still request uncropped `1.0f`).
+  - **Verified live on Raito ROM `1.0.3` (One UI 9.0 / Android 17, Vector `v2.2` `3080`, `Zygisk Next 1.5.2`):**
+    - Pro Photo `T` (4:3): **`Telephoto 3.0×`**, `UW | W | T`, `zoomRatio 1.001 → 1.0`, saved JPEG **`3264×2448`** (`7.12 mm` / `76 mm` eq., `F 2.4`, zero digital zoom).
+    - Pro Video `UHD 30 T`: **`Telephoto 3.0×`**, `UW | W | T`, `zoomRatio 1.001 → 1.0`, recorded `3840×2160` `H.264 High` `30.00 fps`.
+    - Portrait Video: **`1× | 3`** / **`1 | 3×`**, `zoomRatio 1.001 → 1.0`.
+    - Portrait `3×` (`Cam 21`): untouched, `1 | 3×` pill, `Ready`, zero crashes.
+  - Portable zero-Gradle builder (`scripts/build_lsposed.py`) uses compile-only Xposed API 82 stubs (never bundled in `classes.dex`).
+- **Fixed stale `8K 24` (`id=115`) crash on uninstall:** `module/uninstall.sh` resets saved `back_camcorder_resolution` / `pro_camcorder_resolution` from `115` (`8K 24fps`) back to `13` (`1920×1080`) so removing the module never triggers `VideoResolutionChooserMenuPresenter` (`ha.h0.l()`) `NullPointerException` when opening the Video size menu.
+- **Fixed `module/customize.sh` version print:** reads `version=` dynamically from `module.prop` instead of hardcoded `v0.6-test`.
+- **Prepared upstream Raito ROM (`s20fe-oneui9`) build-time patch:** adds a release-independent `telephoto_pro` step to `target/r8q/patches/camera/app/adapt.py` + `DeviceCompat.smali.in` implementing all 4 fixes (native `3264×2448`, `0%` crop, `Telephoto 3.0×` caption, and Portrait Video `1 | 3×` button label) without hardcoded obfuscated names.
+- Updated `s20fe_camera-v0.9-module.zip` and `s20fe_camera-v0.9-raito103-module.zip` companion builds.
+
 ## v0.8 (2026-12-31)
 - **Added upscaled `8K 24fps` (`7680×4320`) in Stock `Video` and `Pro Video` (rear main `Cam 0`, `IMX555`):**
   - Enabled `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_7680X4320_24FPS` (`supported-mode="video,pro_video"`, `preview-size="1920x1080"`, `touch-af="true"`) and `SUPPORT_PRO_VIDEO_8K="true"` in `module/files/extra_features.xml` (`128` entries total; `127` in pure-script builds; `121`/`120` in the `raito103` extras-only zip).

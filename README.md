@@ -6,7 +6,7 @@ No APK mods, nothing on `/system` or `/vendor` is changed on disk, and no propri
 
 > **On Raito ROM 1.0.3+?** Most core unlocks are already built in via [`s20fe-oneui9#8`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/8), [`#9`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/9), and [`s20fe-kernel#3`](https://github.com/YatogamiRaito/s20fe-kernel/pull/3). You only need this module for the extra software toggles or the optional Horizontal Lock.
 
-**Status:** v0.8, tested on Raito ROM 1.0.3 (One UI 9.0 / Android 17).
+**Status:** v0.9, tested on Raito ROM 1.0.3 (One UI 9.0 / Android 17) with Vector v2.2.
 
 ## Features
 
@@ -16,7 +16,7 @@ No APK mods, nothing on `/system` or `/vendor` is changed on disk, and no propri
 | 4K120 (Video, Pro Video, Slow Motion) | 10-bit in Pro Video |
 | 1080p240 Slow Motion | 1/8 speed |
 | 1080p120 10-bit (Pro Video) | |
-| 3× telephoto in Pro and Pro Video | Also fixes Expert RAW telephoto |
+| 3× telephoto in Pro and Pro Video | Also fixes Expert RAW telephoto; `S20FETeleFix` fixes native `3264×2448` JPEG, `0%` crop & `Telephoto 3.0×` caption |
 | Portrait Video 1× blur on non-face subjects | Blur effect only |
 | Portrait and Portrait Video 3× | Portrait 3× bokeh not yet confirmed in a lit room |
 | Extra toggles | Focus peaking, LOG, Motion Photo, Auto Framing, Dual Recording, Watermark and more |
@@ -73,8 +73,9 @@ No APK mods, nothing on `/system` or `/vendor` is changed on disk, and no propri
 
    | ROM | Zip |
    |---|---|
-   | Raito 1.0.3+ | `s20fe_camera-v0.8-raito103-module.zip` (extras only) |
-   | Raito 1.0.1 or older | `s20fe_camera-v0.8-module.zip` (full) |
+   | Raito 1.0.3+ | `s20fe_camera-v0.9-raito103-module.zip` (extras only) |
+   | Raito 1.0.1 or older | `s20fe_camera-v0.9-module.zip` (full) |
+   | Optional (`S20FETeleFix` LSPosed / Vector) | `S20FETeleFix-v1.0.2.apk` (scope: `com.sec.android.app.camera`) |
 
 3. Reboot.
 
@@ -91,7 +92,7 @@ Disable or uninstall `s20fe_camera` in your root manager, then reboot.
 - **120fps LOG is not flat.** Contrast looks like Rec.709.
 - **LOG with stabilization (VDIS)** shows a split screen or green band. Keep VDIS off, or compile the Horizontal Lock shim. True 10-bit and electronic VDIS still need VDIS off.
 - **Portrait Video:** Big circle, Glitch and Colour point need a face. 3× is face-only.
-- **Pro telephoto** overlay reads "Telephoto 1.0×" (pill button still says `T`), and uses the 3× lens.
+- **Pro telephoto & Portrait Video `3×`:** without `S20FETeleFix-v1.0.2.apk`, Pro telephoto shows "Telephoto 1.0×" + upscaled `4032×3024` JPEG and Portrait Video shows `1× | 1` (fixed with the LSPosed/Vector companion APK; Pro pill always says `T`).
 - **Live LUT preview** is unavailable on this vendor base.
 
 ## Not yet tested
@@ -108,7 +109,7 @@ Disable or uninstall `s20fe_camera` in your root manager, then reboot.
 
 - [Feature matrix](docs/FEATURE_MATRIX.md): every flag, including excluded and hardware-blocked ones
 - [Changelog](CHANGELOG.md)
-- [`rom/patch_chi_tele_dyn.py`](rom/patch_chi_tele_dyn.py): dynamic `v6` ROM-side patcher (run after `patch_chi_mfev.py`)
+- [`scripts/build_lsposed.py`](scripts/build_lsposed.py): zero-Gradle builder for `S20FETeleFix` (`lsposed/s20fe_tele_fix/`)
 
 ## Credits
 
