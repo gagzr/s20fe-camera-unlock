@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.9.1 (2026-12-31)
+- **Fixed Portrait Photo `3×` (`Cam 21`) stuck on `"Find a subject to focus on."`:**
+  - **Root cause:** In Samsung's shared LiveFocus engines (`/vendor/lib64/liblivefocus_preview_engine.so` and `/vendor/lib64/liblivefocus_capture_engine.so`), `R8Param`'s constructor loaded the stale `2016×1512` (`4032/2 × 3024/2`) table into its T–W (`camType == 3`) slot (`+0x88/+0x98`), while both the live `HI847` stream (`chxpipeline.cpp`) and factory calibration (`TripleZTCalibration_wt.bin`, matching `/efs/FactoryApp/camera_tilt_calibration_info_3_1`) are `3264×2448`. That caused `ArcSoft_DualCamRefocus_1.6` to return `nRet=0x10007` → `depthResult=1` (`"Find a subject to focus on."`) and bypass bokeh on every frame — even with a 99%-confidence face detected (`fC 1`).
+  - **Fix:** Both libraries already contain `(3264, 3264, 3264, 2448)` and `(2448, 1836, 1506, 2448)` in `.rodata`. Because the `2016×1512` entries are shared by another device constructor (`0x04c6ec`) in `liblivefocus_preview_engine.so`, the fix redirects only the `ADRP`/`LDR` instructions inside `R8Param`'s constructor (zero `.rodata` overwrites, zero code caves, zero `PT_LOAD` growth):
+    - `liblivefocus_preview_engine.so` (`0x4d0e8`–`0x4d0f8`, 8 changed bytes → `0x30fb0` / `0x30f90`)
+    - `liblivefocus_capture_engine.so` (`0x4666c`–`0x46674`, 3 changed bytes → `0x28210` / `0x28200`)
+  - **Verified live on `SM-G781B` (Raito ROM `1.0.3`, zero crashes / zero new tombstones):**
+    - `Portrait 3×` preview: `Sensor Main Width: 3264, Height: 2448, Sub Width: 4032, Height: 3024`, switches to yellow **`Ready`** with live background blur (`0` `process fail case` lines on settled `e(1,5)`, also reached `Ready` at `fC 0` / `Cm 47`).
+    - `Portrait 3×` capture: Camera app mount namespace sees patched `liblivefocus_capture_engine.so`; `GetDisparity result 0`, `DCIR_Process in ColorPop X : 0`, `DCPLI_Process X : 0`, `WriteResults result 0`, `makeDualBokeh X: Capture bokeh effect was applied.`; saved `4032×3024` JPEG (`6.16 MB`, `7.12 mm` / `76 mm` eq., `F 2.4`, `ISO 500`, `DualShot: 8` SEF) with clean telephoto bokeh + ColorPop.
+    - `Portrait 1×` regression check: unchanged (`4032×3024` / `4000×3000`, `Ready`).
+- **Portrait Video `3×` (`Cam 52`) live investigation:**
+  - Verified `1 | 3` labels (`S20FETeleFix`), `CameraDevice-52` (`runningPhysicalId = 52`), `zoomRatio = 1.0`, `cropInfo = (0, 0, 3264, 2448)`, upright `1920×1080` `HEVC Main` recording (`8.65 Mbps`, `3.51 s`, `80` frames, `~22.8 fps` indoor vs `23.0 fps` on `1×`), zero crashes.
+  - Confirmed architectural split: `PV 1×` (`Cam 23`) runs dual-cam `nCameraMode = 5` (`cameraType(0)`, factory `uw` calibration), while `PV 3×` (`Cam 52`) runs single-cam `nCameraMode = 1` (`cameraType(1)`, `TOF VIDEO CASE`, `calibration load failed`).
+  - Documented caveat: `Glitch` effect (`type = 3`) did not produce visible RGB-split overlay on the `3×` test clip (rendered clearly on `1×`).
+- **Added `rom/patch_livefocus_r8_dyn.py`:** zero-hardcoded-offset dynamic ELF64 patcher (pure Python stdlib) for both LiveFocus engines, ready for ROM build-time integration.
+- **Updated `module/service.sh` and `scripts/build_module.py`:**
+  - Both full and `raito103` zips now run the idempotent, signature-guarded `patch_and_bind_livefocus` step on private tmpfs (`/dev/s20fe_lf_safe`) and restart the camera provider only if a library was newly patched.
+  - Added `--variant {full,raito103,both}` to `scripts/build_module.py` so both zips build reproducibly from one `module/service.sh` (`ENABLE_CHI_PATCH=1` / `0`).
+
 ## v0.9 (2026-12-31)
 - **Added `S20FETeleFix` `v1.0.2` LSPosed / Vector companion module (`lsposed/s20fe_tele_fix/` + `scripts/build_lsposed.py`):**
   - **Native `3264×2448` JPEG on Stock Pro `T` (`Cam 52`, `4:3`):** hooks `Lvc/j.i(Ll9/x;)I` to return `RESOLUTION_3264X2448` (`id=0`) when `BACK_CAMERA_RESOLUTION` is `4032×3024` or `4000×3000`, matching Expert RAW without modifying `SamsungCamera.apk`. Non-4:3 ratios keep Samsung's default.

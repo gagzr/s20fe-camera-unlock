@@ -1,34 +1,32 @@
 #!/system/bin/sh
-# s20fe_camera v0.7.3-dev service:
+# s20fe_camera v0.9.1 service:
 # - Clears boot_fail
 # - Applies idempotent com.qti.chi.override.so 3x Telephoto hex-patch on a private tmpfs
-#   in PID 1 mount namespace (after ALL post-fs-data.sh scripts, including expertraw_rom_sim,
-#   have completed), detaching any prior shared:45 bind mount before mounting on /vendor.
-#   Fixes for ChiCameraType == 4 (Camera 52, Pro Tele) and 14 (Camera 21, Portrait 3x):
-#     1) availableMinDigitalZoomList[5..6] = 1.0015f for Cam 52 (avoids dedup against Main 1.0f
-#        without applying a 3x digital crop on top of the 3x optical lens -> 3260x2446, 0.12% crop),
-#        and 3.0f for Cam 21 (keeps Portrait UI button '1 | 3x')
-#     2) ANDROID_JPEG_MAX_SIZE (0x70008) = 36440436 (matches ProYuv2Jpeg TotalSize)
-#     3) "Special supported size" filter allows ChiCameraType 4 and 14 alongside 5 (exposes 4032x3024 JPEG)
-#     4) Appends (33, 3264, 2448, 0) to availablePictureStreamConfigurations (80720004) for Cam 52
-#        so Expert RAW's firstPicCbImgSize(3264x2448) check succeeds alongside 4032x3024 JPEG
-#   Fix for Portrait Video 3x (HI847 Camera 52):
-#     5) FindBestSensorMode() redirects HI847 modeIndex:1 (3264x1836) -> modeIndex:0 (3264x2448)
-#        to avoid frame error / SIGABRT under Pipeline[VideoBeauty]
+#   in PID 1 mount namespace (skipped in raito103 extras-only build where ENABLE_CHI_PATCH=0)
+# - Applies idempotent R8Param T-W 2016x1512 -> 3264x2448 patch to
+#   liblivefocus_preview_engine.so and liblivefocus_capture_engine.so on private tmpfs
+#   so Portrait Photo 3x (Cam 21) locks focus ("Ready") and applies real dual-cam bokeh
+#   instead of nRet=0x10007 ("Find a subject to focus on.")
+# - Restarts camera provider / cameraserver once only if a library was newly patched
 # - Ensures hlock.conf permissions
 # - Foreground-only cpu4/cpu7 boost watcher (gated by /data/adb/s20fe_camera/enable_boost, default OFF)
 MODDIR=${0%/*}
 STATE=/data/adb/s20fe_camera
 PKG=com.sec.android.app.camera
+ENABLE_CHI_PATCH=1
 CHI_SAFE=/dev/s20fe_chi_safe
 CHI_DST=/vendor/lib64/hw/com.qti.chi.override.so
+LF_SAFE=/dev/s20fe_lf_safe
+LFP_DST=/vendor/lib64/liblivefocus_preview_engine.so
+LFC_DST=/vendor/lib64/liblivefocus_capture_engine.so
+RESTART_CAM=0
 
 until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done
 
 mkdir -p "$STATE"
 echo 0 > "$STATE/boot_fail"
 exec > "$STATE/service.log" 2>&1
-echo "=== s20fe_camera v6 service $(date) ==="
+echo "=== s20fe_camera v0.9.1 service $(date) ==="
 
 hex_at() { nsenter -t 1 -m -- sh -c "dd if='$1' bs=1 skip='$2' count='$3' 2>/dev/null | od -v -An -tx1 | tr -d ' \n'"; }
 
@@ -220,17 +218,110 @@ patch_and_bind_chi() {
   " || { echo "CHI bind failed"; return 1; }
 
   echo "CHI patched OK (v6) from $base_kind sha=$(nsenter -t 1 -m -- sha256sum "$CHI_DST" | awk '{print $1}')"
+  RESTART_CAM=1
+}
 
+patch_one_lf() {
+  LABEL="$1"; DST="$2"; OFF="$3"; CNT="$4"
+  ORIG_HEX="$5"; DONE_HEX="$6"; PATCH_BYTES="$7"
+  G1_OFF="$8"; G1_LEN="$9"; G1_HEX="${10}"
+  G2_OFF="${11}"; G2_LEN="${12}"; G2_HEX="${13}"
+  G3_OFF="${14}"; G3_LEN="${15}"; G3_HEX="${16}"
+
+  [ -s "$DST" ] || { echo "$LABEL missing at $DST"; return 0; }
+  cur=$(hex_at "$DST" "$OFF" "$CNT")
+  if [ "$cur" = "$DONE_HEX" ]; then
+    echo "$LABEL already patched (3264x2448) sha=$(nsenter -t 1 -m -- sha256sum "$DST" | awk '{print $1}')"
+    return 0
+  fi
+  if [ "$cur" != "$ORIG_HEX" ]; then
+    echo "SKIP $LABEL patch: site mismatch (got=$cur)"
+    return 1
+  fi
+  g1=$(hex_at "$DST" "$G1_OFF" "$G1_LEN")
+  g2=$(hex_at "$DST" "$G2_OFF" "$G2_LEN")
+  if [ "$g1" != "$G1_HEX" ] || [ "$g2" != "$G2_HEX" ]; then
+    echo "SKIP $LABEL patch: rodata quad mismatch (g1=$g1 g2=$g2)"
+    return 1
+  fi
+  if [ -n "$G3_OFF" ]; then
+    g3=$(hex_at "$DST" "$G3_OFF" "$G3_LEN")
+    if [ "$g3" != "$G3_HEX" ]; then
+      echo "SKIP $LABEL patch: trailing guard mismatch (g3=$g3)"
+      return 1
+    fi
+  fi
+
+  mkdir -p "$LF_SAFE"
+  if ! grep -q " $LF_SAFE " /proc/1/mountinfo; then
+    nsenter -t 1 -m -- mount -t tmpfs -o size=4m,mode=755 tmpfs "$LF_SAFE" || { echo "$LABEL tmpfs failed"; return 1; }
+  else
+    nsenter -t 1 -m -- mount -o remount,rw,size=4m "$LF_SAFE" 2>/dev/null
+  fi
+
+  BASE_NAME=$(basename "$DST")
+  WORK="$LF_SAFE/$BASE_NAME"
+  WORK_TMP="$LF_SAFE/.$BASE_NAME.tmp"
+  nsenter -t 1 -m -- cp -f "$DST" "$WORK_TMP" || { echo "$LABEL cp failed"; return 1; }
+  nsenter -t 1 -m -- sh -c "printf '$PATCH_BYTES' | dd of='$WORK_TMP' bs=1 seek=$OFF count=$CNT conv=notrunc 2>/dev/null" || {
+    echo "$LABEL dd failed"; nsenter -t 1 -m -- rm -f "$WORK_TMP"; return 1;
+  }
+  v=$(hex_at "$WORK_TMP" "$OFF" "$CNT")
+  if [ "$v" != "$DONE_HEX" ]; then
+    echo "$LABEL verify failed (got=$v)"
+    nsenter -t 1 -m -- rm -f "$WORK_TMP"
+    return 1
+  fi
+
+  nsenter -t 1 -m -- sh -c "
+    chown 0:0 '$WORK_TMP' && chmod 0644 '$WORK_TMP' && (chcon u:object_r:vendor_file:s0 '$WORK_TMP' 2>/dev/null || true) &&
+    mv -f '$WORK_TMP' '$WORK' &&
+    if grep -q ' $DST ' /proc/1/mountinfo; then umount -l '$DST'; fi &&
+    mount --bind '$WORK' '$DST' &&
+    (mount -o remount,bind,ro '$DST' 2>/dev/null || true)
+  " || { echo "$LABEL bind failed"; return 1; }
+
+  echo "$LABEL patched OK (3264x2448) sha=$(nsenter -t 1 -m -- sha256sum "$DST" | awk '{print $1}')"
+  RESTART_CAM=1
+}
+
+patch_and_bind_livefocus() {
+  # liblivefocus_preview_engine.so R8Param ctor @ 0x04d0e8 (20 B -> 0x30fb0 / 0x30f90)
+  patch_one_lf "LFP" "$LFP_DST" 315624 20 \
+    "2affff90018800ad4155c03d2affff90420dc13d" \
+    "0afffff0018800ad41edc33d0afffff042e5c33d" \
+    '\x0a\xff\xff\xf0\x01\x88\x00\xad\x41\xed\xc3\x3d\x0a\xff\xff\xf0\x42\xe5\xc3\x3d' \
+    200624 16 "c00c0000c00c0000c00c000090090000" \
+    200592 16 "900900002c070000e205000090090000" \
+    315644 8  "0afffff0039001ad"
+
+  # liblivefocus_capture_engine.so R8Param ctor @ 0x046664 (24 B -> 0x28210 / 0x28200)
+  patch_one_lf "LFC" "$LFC_DST" 288356 24 \
+    "0affffd0018800ad41c1c03d0affffd04241c13d0affffd0" \
+    "0affffd0018800ad4185c03d0affffd04281c03d0affffd0" \
+    '\x0a\xff\xff\xd0\x01\x88\x00\xad\x41\x85\xc0\x3d\x0a\xff\xff\xd0\x42\x81\xc0\x3d\x0a\xff\xff\xd0' \
+    164368 16 "c00c0000c00c0000c00c000090090000" \
+    164352 16 "900900002c070000e205000090090000" \
+    "" "" ""
+}
+
+if [ "$ENABLE_CHI_PATCH" = "1" ]; then
+  patch_and_bind_chi
+else
+  echo "CHI patch skipped (extras-only build for Raito ROM 1.0.3+)"
+fi
+
+patch_and_bind_livefocus
+
+if [ "$RESTART_CAM" = "1" ]; then
   OLD_P=$(pidof vendor.samsung.hardware.camera.provider@4.0-service_64 2>/dev/null)
   OLD_C=$(pidof cameraserver 2>/dev/null)
   [ -n "$OLD_P" ] && kill "$OLD_P" 2>/dev/null
   sleep 1
   [ -n "$OLD_C" ] && kill "$OLD_C" 2>/dev/null
   sleep 2
-  echo "CHI provider restarted (old=$OLD_P/$OLD_C new=$(pidof vendor.samsung.hardware.camera.provider@4.0-service_64 2>/dev/null)/$(pidof cameraserver 2>/dev/null))"
-}
-
-patch_and_bind_chi
+  echo "Camera provider restarted (old=$OLD_P/$OLD_C new=$(pidof vendor.samsung.hardware.camera.provider@4.0-service_64 2>/dev/null)/$(pidof cameraserver 2>/dev/null))"
+fi
 
 if [ -s "$MODDIR/files/libvdis_interface.so" ] && [ -d /data/vendor/camera ] && [ -f "$MODDIR/files/hlock.conf" ]; then
   if [ ! -f /data/vendor/camera/hlock.conf ]; then

@@ -19,6 +19,16 @@ DIST_DIR = os.path.join(ROOT, "dist")
 BANNED_EXT = (".apk", ".apkm", ".xapk", ".so", ".dex", ".jar", ".bin", ".mp4", ".keystore", ".jks", ".idsig")
 TEXT_EXT = (".sh", ".prop", ".xml", ".conf", ".md")
 
+RAITO103_SKIP_KEYS = (
+    "BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_120FPS",
+    "BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_240FPS",
+    "BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_120FPS",
+    "SUPPORT_BACK_DUAL_PORTRAIT",
+    "SUPPORT_BACK_TELE_PRO",
+    "SUPPORT_BACK_WIDE_NORMAL_DUAL_PORTRAIT_VIDEO",
+    "SUPPORT_LIVE_FOCUS_LENS_TYPE_CHANGE",
+)
+
 
 def read_version() -> str:
     prop = os.path.join(MOD_DIR, "module.prop")
@@ -34,10 +44,36 @@ def normalize_lf(data: bytes) -> bytes:
     return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
 
 
-def main() -> int:
-    ver = sys.argv[1] if len(sys.argv) > 1 else read_version()
-    os.makedirs(DIST_DIR, exist_ok=True)
-    zip_name = f"s20fe_camera-{ver}-module.zip"
+def transform_raito103(arc: str, raw: bytes, ver: str) -> bytes:
+    if arc == "module.prop":
+        text = raw.decode("utf-8")
+        text = re.sub(r"^name=.*$", "name=S20 FE Camera Extras (Raito 1.0.3+)", text, flags=re.M)
+        text = re.sub(r"^version=.*$", f"version={ver}-raito103", text, flags=re.M)
+        text = re.sub(
+            r"^description=.*$",
+            "description=Companion extras for Raito ROM 1.0.3+ (r8q): Portrait Photo 3x R8Param 3264x2448 fix (preview + capture), plus the 121 camera-feature.xml flags not already baked into the ROM (120 active without libvdis_interface.so), including upscaled 8K24 (Video & Pro Video), Focus Peaking, LOG, Video Zoom Rocker, Pro WB Tint/AE Priority, Auto Framing, Motion Photo extras, Camera Assistant unlocks, Dual Recording in Video, Watermark, and optional Horizon Lock + LOG/VDIS P010 bypass (src/hlock_v10.c). Skips CHI hex-patch.",
+            text,
+            flags=re.M,
+        )
+        return text.encode("utf-8")
+    if arc == "service.sh":
+        text = raw.decode("utf-8")
+        if "ENABLE_CHI_PATCH=1" not in text:
+            raise RuntimeError("Expected ENABLE_CHI_PATCH=1 in module/service.sh")
+        return text.replace("ENABLE_CHI_PATCH=1", "ENABLE_CHI_PATCH=0", 1).encode("utf-8")
+    if arc == "files/extra_features.xml":
+        lines = []
+        for line in raw.decode("utf-8").splitlines(True):
+            if any(f'name="{k}"' in line for k in RAITO103_SKIP_KEYS):
+                continue
+            lines.append(line)
+        return "".join(lines).encode("utf-8")
+    return raw
+
+
+def build_zip(ver: str, variant: str) -> tuple[str, str, int]:
+    suffix = f"-{variant}" if variant == "raito103" else ""
+    zip_name = f"s20fe_camera-{ver}{suffix}-module.zip"
     out_zip = os.path.join(DIST_DIR, zip_name)
     fixed_dt = (2026, 12, 30, 0, 0, 0)
 
@@ -59,6 +95,8 @@ def main() -> int:
                 raw = f.read()
             if arc.endswith(TEXT_EXT) or arc.endswith("updater-script") or arc.endswith("update-binary"):
                 raw = normalize_lf(raw)
+            if variant == "raito103":
+                raw = transform_raito103(arc, raw, ver)
             zi = zipfile.ZipInfo(arc, date_time=fixed_dt)
             zi.compress_type = zipfile.ZIP_DEFLATED
             is_exec = arc.endswith(".sh") or arc.endswith("update-binary")
@@ -75,13 +113,40 @@ def main() -> int:
     with open(out_zip, "rb") as f:
         digest = hashlib.sha256(f.read()).hexdigest()
     sz = os.path.getsize(out_zip)
+    print(f"Built {out_zip}: {sz:,} bytes ({sz/1024:.2f} KB)")
+    print(f"SHA256: {digest}")
+    return zip_name, digest, sz
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    variant = "full"
+    ver = None
+    i = 0
+    while i < len(args):
+        if args[i] == "--variant" and i + 1 < len(args):
+            variant = args[i + 1]
+            i += 2
+        elif not args[i].startswith("-"):
+            ver = args[i]
+            i += 1
+        else:
+            raise RuntimeError(f"Unknown arg: {args[i]}")
+    if ver is None:
+        ver = read_version()
+    os.makedirs(DIST_DIR, exist_ok=True)
+
+    targets = ["full", "raito103"] if variant == "both" else [variant]
+    sums = []
+    for t in targets:
+        if t not in ("full", "raito103"):
+            raise RuntimeError(f"Invalid variant: {t}")
+        name, digest, _ = build_zip(ver, t)
+        sums.append(f"{digest}  {name}\n")
 
     sums_path = os.path.join(DIST_DIR, "SHA256SUMS.txt")
     with open(sums_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(f"{digest}  {zip_name}\n")
-
-    print(f"Built {out_zip}: {sz:,} bytes ({sz/1024:.2f} KB)")
-    print(f"SHA256: {digest.upper()}")
+        f.writelines(sums)
     return 0
 
 

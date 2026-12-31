@@ -1,6 +1,6 @@
 id=s20fe_camera
 name=S20 FE Camera Extras (r8q)
-version=v0.9
-versionCode=12
+version=v0.9.1
+versionCode=13
 author=gagzr
-description=One UI 9.x (r8q) camera extras: upscaled 8K24 (Video & Pro Video, IMX555 -> 7680x4320 HEVC), Expert RAW T (Cam 52) fix, dual-cam non-face Portrait Video Blur (Cam 23), 4K120, 1080p120 & 1080p240 Slow Motion, uncropped 3x Telephoto in Pro/Pro Video (1.0015f) plus Portrait/Portrait Video 3x (CHI v6), Focus Peaking, Camera Assistant unlocks, Motion Photo & LOG flags, optional Horizon Lock + LOG/VDIS P010 bypass (src/hlock_v10.c), and S20FETeleFix v1.0.2 LSPosed/Vector companion (native 3264x2448 Pro T, Telephoto 3.0x caption, Portrait Video 1|3x labels, 0% crop). Leaves SamsungCamera.apk and floating_feature.xml untouched.
+description=One UI 9.x (r8q) camera extras: Portrait Photo 3x R8Param 3264x2448 fix (preview + capture), upscaled 8K24 (Video & Pro Video, IMX555 -> 7680x4320 HEVC), Expert RAW T (Cam 52) fix, dual-cam non-face Portrait Video Blur (Cam 23), 4K120, 1080p120 & 1080p240 Slow Motion, uncropped 3x Telephoto in Pro/Pro Video (1.0015f) plus Portrait/Portrait Video 3x (CHI v6), Focus Peaking, Camera Assistant unlocks, Motion Photo & LOG flags, optional Horizon Lock + LOG/VDIS P010 bypass (src/hlock_v10.c), and S20FETeleFix v1.0.2 LSPosed/Vector companion (native 3264x2448 Pro T, Telephoto 3.0x caption, Portrait Video 1|3x labels, 0% crop). Leaves SamsungCamera.apk and floating_feature.xml untouched.
