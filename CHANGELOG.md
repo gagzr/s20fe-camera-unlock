@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.9.2 (2026-12-31)
+- **Fixed Portrait Video `3×` (`Cam 52`) effects (`Glitch`, `Colour point`, `Big circle`, `Blur` strength) natively in HAL (`CHI v7` / `T5`):**
+  - **Root cause:** `SamsungCamera 17.0.00.43` (`Lp8/y;->f`) gates effect and intensity updates on `AvailableFeature.VIDEO_BOKEH` (`17`) inside `samsung.android.control.availableFeatures (806e0027)`. While `legacy/0, 1, 3, 21, 23, 40, 41` already advertise `17`, `legacy/52` (`[0 1 6 18 7 8 11 27 30 201 202 21 33 71]`) omitted it, causing `BokehEffectController: updateVideoBokehEffectLevel : Returned because it is not supported current device.` and freezing ArcSoft at `i32Effect=1, i32BlurLevel=0`.
+  - **Fix (`T5`, `116 B`, stack-only, zero heap alloc, no LSPosed hook or APK edit):** Hooks the `availableFeatures` `update_metadata` call (`mov x2, x21; mov x3, x23; ldr x26, [x16, #8]; blr x26`). For `ChiCameraType == 4` (`Cam 52`) only, guards `x23 <= 0x80` (`<= 32` `int32` entries) and `(x23 & 3) == 0`, copies entries onto an aligned 144-byte stack frame (exiting to passthrough if `17` is already present), appends `17`, calls `blr x26` with `x2=sp, x3=x23+4`, restores `sp`, and returns to `mov w27, w0`.
+  - **Verified live on `SM-G781B` (Raito ROM `1.0.3`, `S20FETeleFix` rolled back to `v1.0.2` with no Portrait Video hook):**
+    - `dumpsys media.camera`: `legacy/52` `availableFeatures` changed from `int32[14]` to `int32[15]` (`[0 1 6 18 7 8 11 27 30 201 202 21 33 71 17]`); `legacy/0, 2, 21, 23` unchanged with no duplicate `17`.
+    - No `BokehEffectController` `"not supported current device"` warnings; `Blur` (`i32BlurLevel=71`), `Big circle` (`i32Effect=2, i32BlurLevel=36`), `Colour point` (`i32Effect=6, i32Intensity=40`), and `Glitch` (`i32Effect=3, i32Intensity=71`) all logged `ARC_AEPKV_Process return 0`; `Glitch` RGB-split visually verified in preview.
+    - **Recorded-clip visual verification** of `Big circle`, `Colour point`, and `Blur` strength dial changes confirmed by user.
+    - Quick regression check: Pro `T` shows `UW | W | T` and `Telephoto 3.0`; Portrait `3×` opens normally; zero new tombstones.
+- **Updated `rom/patch_chi_tele_dyn.py` to `v7` (`T1–T5`, zero hardcoded offsets):**
+  - Dynamic Hook 5 lookup via `samsung.android.control` + `availableFeatures` RO cstrings and ADRP+ADD refs.
+  - Supports both fresh `mfev`/stock → `v7` patching and in-place `v6 → v7` upgrade (appends `T5` only). Both unpatched `mfev` CHI and Raito `1.0.3`'s `v6` CHI produce byte-for-byte identical output (`sha256: 74d53f8a4be2502f628163924bcefd3f3b994f0250f41d9d968b1776f9b51d0b`). Idempotent (`rc=2`, `--allow-already-patched` `rc=0`).
+- **Updated `module/service.sh` and `scripts/build_module.py`:**
+  - `service.sh` adds `T5` upgrade/patch support across `r103-v6` (`0x26fcb0`), `mfev-v6` (`0x26fd30`), `stock-v6` (`0x26fc50`), `v5`, and fresh bases (`sh -n`, live `t5_only` patch Run 1, and Run 2/3 idempotency verified).
+  - `raito103` zip now uses `ENABLE_CHI_PATCH=t5_only` so Raito `1.0.3` users get the Portrait Video `3×` effects fix immediately and automatically skip binding once merged into the ROM.
+- **Opened upstream [`s20fe-oneui9` PR #13](https://github.com/YatogamiRaito/s20fe-oneui9/pull/13)** (separate from PR #11 and PR #12).
+
 ## v0.9.1 (2026-12-31)
 - **Fixed Portrait Photo `3×` (`Cam 21`) stuck on `"Find a subject to focus on."`:**
   - **Root cause:** In Samsung's shared LiveFocus engines (`/vendor/lib64/liblivefocus_preview_engine.so` and `/vendor/lib64/liblivefocus_capture_engine.so`), `R8Param`'s constructor loaded the stale `2016×1512` (`4032/2 × 3024/2`) table into its T–W (`camType == 3`) slot (`+0x88/+0x98`), while both the live `HI847` stream (`chxpipeline.cpp`) and factory calibration (`TripleZTCalibration_wt.bin`, matching `/efs/FactoryApp/camera_tilt_calibration_info_3_1`) are `3264×2448`. That caused `ArcSoft_DualCamRefocus_1.6` to return `nRet=0x10007` → `depthResult=1` (`"Find a subject to focus on."`) and bypass bokeh on every frame — even with a 99%-confidence face detected (`fC 1`).

@@ -1,8 +1,9 @@
 #!/system/bin/sh
-# s20fe_camera v0.9.1 service:
+# s20fe_camera v0.9.2 service:
 # - Clears boot_fail
-# - Applies idempotent com.qti.chi.override.so 3x Telephoto hex-patch on a private tmpfs
-#   in PID 1 mount namespace (skipped in raito103 extras-only build where ENABLE_CHI_PATCH=0)
+# - Applies idempotent com.qti.chi.override.so hex-patch (v7: T1-T5) on a private tmpfs
+#   in PID 1 mount namespace (raito103 extras-only build sets ENABLE_CHI_PATCH=t5_only
+#   to apply T5 VIDEO_BOKEH=17 on top of Raito 1.0.3's v6 CHI, skipping once merged)
 # - Applies idempotent R8Param T-W 2016x1512 -> 3264x2448 patch to
 #   liblivefocus_preview_engine.so and liblivefocus_capture_engine.so on private tmpfs
 #   so Portrait Photo 3x (Cam 21) locks focus ("Ready") and applies real dual-cam bokeh
@@ -26,7 +27,7 @@ until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done
 mkdir -p "$STATE"
 echo 0 > "$STATE/boot_fail"
 exec > "$STATE/service.log" 2>&1
-echo "=== s20fe_camera v0.9.1 service $(date) ==="
+echo "=== s20fe_camera v0.9.2 service $(date) ==="
 
 hex_at() { nsenter -t 1 -m -- sh -c "dd if='$1' bs=1 skip='$2' count='$3' 2>/dev/null | od -v -An -tx1 | tr -d ' \n'"; }
 
@@ -37,129 +38,205 @@ patch_and_bind_chi() {
   H2_ORIG="ef6f40b9ff150071a1020054f66b40b9"
   H3_ORIG="b01a0794e0031baaf44f50a9"
   H4_ORIG="5a430091bf4a00f1005c0054"
+  H5_ORIG="e15341b9e02f40f9e20315aae30317aa1a0640f9"
   PH_STOCK="10fb26000000000010fb260000000000"
   PH_MFEV="84fb26000000000084fb260000000000"
 
-  # stock -> tele+p3x+pv3x+eraw v6 (T1 @ 0x327b20 [112B], T2 @ 0x327ba0 [24B], T3 @ 0x327bc0 [76B], T4 @ 0x327c20 [48B], PH[2] = 0x26fc50)
+  # stock -> tele+p3x+pv3x+eraw+pv3x_fx v7 (T1@0x327b20, T2@0x327ba0, T3@0x327bc0, T4@0x327c20, T5@0x327c60, PH[2]=0x26fcd4)
   A_H1_DONE="960640f923c60014e15341b9e30319aa"
   A_H2_DONE="ef6f40b976db0014a1020054f66b40b9"
   A_H3_DONE="b01a0794b31d0714f44f50a9"
   A_H4_DONE="5a43009173db0014005c0054"
+  A_H5_DONE="e15341b9e02f40f940f80014e30317aa1a0640f9"
   A_T1_DONE="f06f40b91f120071e00000541f3a0071c10200543f7300f1230100541008a852050000143f7300f1a3000054f024865210f0a772f01600b9f01a00b9e02f40f9ff4300d1902e81529045a072f00300b901018052e100a072e203009183008052c0023fd6ff430091e20317aac339ff17"
   A_T2_DONE="ff1100716091e454ff3900712091e454ff1500718624ff17"
   A_T3_DONE="690740b93f050071e101005469ab42290b9881523f010b6b610100548ce580525f010c6b010100546d8304d1a9a942293f010b6b810000540c3281525f010c6bbb019b9ae0031baa3ce2f817"
   A_T4_DONE="bf4a00f1cb91e4548cede454f66f40b9df12007121ede454ba0000108824ff1721000000c00c00009009000000000000"
+  A_T5_DONE="e96f40b93f11007101030054ff0202f1c8020054ff0640f281020054ff4302d1ea031faa5f0117ebe2000054ab6a6ab87f45007180010054eb6b2ab84a110091f9ffff172b028052eb6b37b8e2030091e31200911a0640f940033fd6ff430291ac07ff17ff430291e20315aae30317aaa607ff17"
   A_PH_V5="0cfc2600000000000cfc260000000000"
-  A_PH_DONE="50fc26000000000050fc260000000000"
+  A_PH_V6="50fc26000000000050fc260000000000"
+  A_PH_DONE="d4fc260000000000d4fc260000000000"
 
-  # mfev -> tele+p3x+pv3x+eraw v6 (T2 @ 0x327c00 [24B], T1 @ 0x327c20 [112B], T3 @ 0x327ca0 [76B], T4 @ 0x327d00 [48B], PH[2] = 0x26fd30)
+  # mfev (service.sh v6) -> v7 (T2@0x327c00, T1@0x327c20, T3@0x327ca0, T4@0x327d00, T5@0x327d40, PH[2]=0x26fdb4)
   B_H1_DONE="960640f963c60014e15341b9e30319aa"
   B_H2_DONE="ef6f40b98edb0014a1020054f66b40b9"
   B_H3_DONE="b01a0794eb1d0714f44f50a9"
   B_H4_DONE="5a430091abdb0014005c0054"
+  B_H5_DONE="e15341b9e02f40f978f80014e30317aa1a0640f9"
   B_T1_DONE="f06f40b91f120071e00000541f3a0071c10200543f7300f1230100541008a852050000143f7300f1a3000054f024865210f0a772f01600b9f01a00b9e02f40f9ff4300d1902e81529045a072f00300b901018052e100a072e203009183008052c0023fd6ff430091e20317aa8339ff17"
   B_T2_DONE="ff110071608ee454ff390071208ee454ff1500716e24ff17"
   B_T3_DONE="690740b93f050071e101005469ab42290b9881523f010b6b610100548ce580525f010c6b010100546d8304d1a9a942293f010b6b810000540c3281525f010c6bbb019b9ae0031baa04e2f817"
   B_T4_DONE="bf4a00f1cb8ae4548ce6e454f66f40b9df12007121e6e454ba0000105024ff1721000000c00c00009009000000000000"
+  B_T5_DONE="e96f40b93f11007101030054ff0202f1c8020054ff0640f281020054ff4302d1ea031faa5f0117ebe2000054ab6a6ab87f45007180010054eb6b2ab84a110091f9ffff172b028052eb6b37b8e2030091e31200911a0640f940033fd6ff4302917407ff17ff430291e20315aae30317aa6e07ff17"
   B_PH_V5="ecfc260000000000ecfc260000000000"
-  B_PH_DONE="30fd26000000000030fd260000000000"
+  B_PH_V6="30fd26000000000030fd260000000000"
+  B_PH_DONE="b4fd260000000000b4fd260000000000"
+
+  # Raito 1.0.3 / patch_chi_tele_dyn.py v6 -> v7 (T1@0x327ba0, T2@0x327c10, T3@0x327c30, T4@0x327c80, T5@0x327cc0, PH[2]=0x26fd34)
+  C_H1_DONE="960640f943c60014e15341b9e30319aa"
+  C_H2_DONE="ef6f40b992db0014a1020054f66b40b9"
+  C_H3_DONE="b01a0794cf1d0714f44f50a9"
+  C_H4_DONE="5a4300918bdb0014005c0054"
+  C_H5_DONE="e15341b9e02f40f958f80014e30317aa1a0640f9"
+  C_T1_DONE="f06f40b91f120071e00000541f3a0071c10200543f7300f1230100541008a852050000143f7300f1a3000054f024865210f0a772f01600b9f01a00b9e02f40f9ff4300d1902e81529045a072f00300b901018052e100a072e203009183008052c0023fd6ff430091e20317aaa339ff17"
+  C_T2_DONE="ff110071e08de454ff390071a08de454ff1500716a24ff17"
+  C_T3_DONE="690740b93f050071e101005469ab42290b9881523f010b6b610100548ce580525f010c6b010100546d8304d1a9a942293f010b6b810000540c3281525f010c6bbb019b9ae0031baa20e2f817"
+  C_T4_DONE="bf4a00f1cb8ee4548ceae454f66f40b9df12007121eae454ba0000107024ff1721000000c00c00009009000000000000"
+  C_T5_DONE="e96f40b93f11007101030054ff0202f1c8020054ff0640f281020054ff4302d1ea031faa5f0117ebe2000054ab6a6ab87f45007180010054eb6b2ab84a110091f9ffff172b028052eb6b37b8e2030091e31200911a0640f940033fd6ff4302919407ff17ff430291e20315aae30317aa8e07ff17"
+  C_PH_V6="b0fc260000000000b0fc260000000000"
+  C_PH_DONE="34fd26000000000034fd260000000000"
 
   cur_h1=$(hex_at "$CHI_DST" 3105424 16)
   cur_h2=$(hex_at "$CHI_DST" 3083716 16)
   cur_h3=$(hex_at "$CHI_DST" 1443056 12)
   cur_h4=$(hex_at "$CHI_DST" 3083856 12)
+  cur_h5=$(hex_at "$CHI_DST" 3054424 20)
   cur_ph=$(hex_at "$CHI_DST" 208 16)
 
-  if [ "$cur_h1" = "$B_H1_DONE" ] && [ "$cur_h2" = "$B_H2_DONE" ] && [ "$cur_h3" = "$B_H3_DONE" ] && [ "$cur_h4" = "$B_H4_DONE" ] && [ "$cur_ph" = "$B_PH_DONE" ]; then
+  if [ "$cur_h1" = "$C_H1_DONE" ] && [ "$cur_h2" = "$C_H2_DONE" ] && [ "$cur_h3" = "$C_H3_DONE" ] && [ "$cur_h4" = "$C_H4_DONE" ] && [ "$cur_h5" = "$C_H5_DONE" ] && [ "$cur_ph" = "$C_PH_DONE" ]; then
+    cur_t1=$(hex_at "$CHI_DST" 3308448 112)
+    cur_t2=$(hex_at "$CHI_DST" 3308560 24)
+    cur_t3=$(hex_at "$CHI_DST" 3308592 76)
+    cur_t4=$(hex_at "$CHI_DST" 3308672 48)
+    cur_t5=$(hex_at "$CHI_DST" 3308736 116)
+    if [ "$cur_t1" = "$C_T1_DONE" ] && [ "$cur_t2" = "$C_T2_DONE" ] && [ "$cur_t3" = "$C_T3_DONE" ] && [ "$cur_t4" = "$C_T4_DONE" ] && [ "$cur_t5" = "$C_T5_DONE" ]; then
+      echo "CHI already patched (dyn v7) sha=$(nsenter -t 1 -m -- sha256sum "$CHI_DST" | awk '{print $1}')"
+      return 0
+    fi
+  fi
+  if [ "$cur_h1" = "$B_H1_DONE" ] && [ "$cur_h2" = "$B_H2_DONE" ] && [ "$cur_h3" = "$B_H3_DONE" ] && [ "$cur_h4" = "$B_H4_DONE" ] && [ "$cur_h5" = "$B_H5_DONE" ] && [ "$cur_ph" = "$B_PH_DONE" ]; then
     cur_t1=$(hex_at "$CHI_DST" 3308576 112)
     cur_t2=$(hex_at "$CHI_DST" 3308544 24)
     cur_t3=$(hex_at "$CHI_DST" 3308704 76)
     cur_t4=$(hex_at "$CHI_DST" 3308800 48)
-    if [ "$cur_t1" = "$B_T1_DONE" ] && [ "$cur_t2" = "$B_T2_DONE" ] && [ "$cur_t3" = "$B_T3_DONE" ] && [ "$cur_t4" = "$B_T4_DONE" ]; then
-      echo "CHI already patched (mfev+tele+p3x+pv3x+eraw v6) sha=$(sha256sum "$CHI_DST" | awk '{print $1}')"
+    cur_t5=$(hex_at "$CHI_DST" 3308864 116)
+    if [ "$cur_t1" = "$B_T1_DONE" ] && [ "$cur_t2" = "$B_T2_DONE" ] && [ "$cur_t3" = "$B_T3_DONE" ] && [ "$cur_t4" = "$B_T4_DONE" ] && [ "$cur_t5" = "$B_T5_DONE" ]; then
+      echo "CHI already patched (mfev v7) sha=$(nsenter -t 1 -m -- sha256sum "$CHI_DST" | awk '{print $1}')"
       return 0
     fi
   fi
-  if [ "$cur_h1" = "$A_H1_DONE" ] && [ "$cur_h2" = "$A_H2_DONE" ] && [ "$cur_h3" = "$A_H3_DONE" ] && [ "$cur_h4" = "$A_H4_DONE" ] && [ "$cur_ph" = "$A_PH_DONE" ]; then
+  if [ "$cur_h1" = "$A_H1_DONE" ] && [ "$cur_h2" = "$A_H2_DONE" ] && [ "$cur_h3" = "$A_H3_DONE" ] && [ "$cur_h4" = "$A_H4_DONE" ] && [ "$cur_h5" = "$A_H5_DONE" ] && [ "$cur_ph" = "$A_PH_DONE" ]; then
     cur_t1=$(hex_at "$CHI_DST" 3308320 112)
     cur_t2=$(hex_at "$CHI_DST" 3308448 24)
     cur_t3=$(hex_at "$CHI_DST" 3308480 76)
     cur_t4=$(hex_at "$CHI_DST" 3308576 48)
-    if [ "$cur_t1" = "$A_T1_DONE" ] && [ "$cur_t2" = "$A_T2_DONE" ] && [ "$cur_t3" = "$A_T3_DONE" ] && [ "$cur_t4" = "$A_T4_DONE" ]; then
-      echo "CHI already patched (tele+p3x+pv3x+eraw v6) sha=$(sha256sum "$CHI_DST" | awk '{print $1}')"
+    cur_t5=$(hex_at "$CHI_DST" 3308640 116)
+    if [ "$cur_t1" = "$A_T1_DONE" ] && [ "$cur_t2" = "$A_T2_DONE" ] && [ "$cur_t3" = "$A_T3_DONE" ] && [ "$cur_t4" = "$A_T4_DONE" ] && [ "$cur_t5" = "$A_T5_DONE" ]; then
+      echo "CHI already patched (stock v7) sha=$(nsenter -t 1 -m -- sha256sum "$CHI_DST" | awk '{print $1}')"
       return 0
     fi
   fi
 
-  upgrade_only=0
-  if [ "$cur_h1" = "$B_H1_DONE" ] && [ "$cur_h2" = "$B_H2_DONE" ] && [ "$cur_h3" = "$B_H3_DONE" ] && [ "$cur_h4" = "$H4_ORIG" ] && [ "$cur_ph" = "$B_PH_V5" ]; then
-    upgrade_only=1
+  upgrade_mode="full"
+  if [ "$cur_h1" = "$C_H1_DONE" ] && [ "$cur_h2" = "$C_H2_DONE" ] && [ "$cur_h3" = "$C_H3_DONE" ] && [ "$cur_h4" = "$C_H4_DONE" ] && [ "$cur_h5" = "$H5_ORIG" ] && [ "$cur_ph" = "$C_PH_V6" ]; then
+    upgrade_mode="t5"
+    base_kind="r103-v6(0x26fcb0)"
+    T1_OFF=3308448; T2_OFF=3308560; T3_OFF=3308592; T4_OFF=3308672; T5_OFF=3308736
+    H5_BYTES='\x58\xf8\x00\x14'
+    T5_BYTES='\xe9\x6f\x40\xb9\x3f\x11\x00\x71\x01\x03\x00\x54\xff\x02\x02\xf1\xc8\x02\x00\x54\xff\x06\x40\xf2\x81\x02\x00\x54\xff\x43\x02\xd1\xea\x03\x1f\xaa\x5f\x01\x17\xeb\xe2\x00\x00\x54\xab\x6a\x6a\xb8\x7f\x45\x00\x71\x80\x01\x00\x54\xeb\x6b\x2a\xb8\x4a\x11\x00\x91\xf9\xff\xff\x17\x2b\x02\x80\x52\xeb\x6b\x37\xb8\xe2\x03\x00\x91\xe3\x12\x00\x91\x1a\x06\x40\xf9\x40\x03\x3f\xd6\xff\x43\x02\x91\x94\x07\xff\x17\xff\x43\x02\x91\xe2\x03\x15\xaa\xe3\x03\x17\xaa\x8e\x07\xff\x17'
+    PH_BYTES='\x34\xfd\x26\x00\x00\x00\x00\x00\x34\xfd\x26\x00\x00\x00\x00\x00'
+    H1_DONE="$C_H1_DONE"; H2_DONE="$C_H2_DONE"; H3_DONE="$C_H3_DONE"; H4_DONE="$C_H4_DONE"; H5_DONE="$C_H5_DONE"
+    T1_DONE="$C_T1_DONE"; T2_DONE="$C_T2_DONE"; T3_DONE="$C_T3_DONE"; T4_DONE="$C_T4_DONE"; T5_DONE="$C_T5_DONE"; PH_DONE="$C_PH_DONE"
+  elif [ "$cur_h1" = "$B_H1_DONE" ] && [ "$cur_h2" = "$B_H2_DONE" ] && [ "$cur_h3" = "$B_H3_DONE" ] && [ "$cur_h4" = "$B_H4_DONE" ] && [ "$cur_h5" = "$H5_ORIG" ] && [ "$cur_ph" = "$B_PH_V6" ]; then
+    upgrade_mode="t5"
+    base_kind="mfev-v6(0x26fd30)"
+    T1_OFF=3308576; T2_OFF=3308544; T3_OFF=3308704; T4_OFF=3308800; T5_OFF=3308864
+    H5_BYTES='\x78\xf8\x00\x14'
+    T5_BYTES='\xe9\x6f\x40\xb9\x3f\x11\x00\x71\x01\x03\x00\x54\xff\x02\x02\xf1\xc8\x02\x00\x54\xff\x06\x40\xf2\x81\x02\x00\x54\xff\x43\x02\xd1\xea\x03\x1f\xaa\x5f\x01\x17\xeb\xe2\x00\x00\x54\xab\x6a\x6a\xb8\x7f\x45\x00\x71\x80\x01\x00\x54\xeb\x6b\x2a\xb8\x4a\x11\x00\x91\xf9\xff\xff\x17\x2b\x02\x80\x52\xeb\x6b\x37\xb8\xe2\x03\x00\x91\xe3\x12\x00\x91\x1a\x06\x40\xf9\x40\x03\x3f\xd6\xff\x43\x02\x91\x74\x07\xff\x17\xff\x43\x02\x91\xe2\x03\x15\xaa\xe3\x03\x17\xaa\x6e\x07\xff\x17'
+    PH_BYTES='\xb4\xfd\x26\x00\x00\x00\x00\x00\xb4\xfd\x26\x00\x00\x00\x00\x00'
+    H1_DONE="$B_H1_DONE"; H2_DONE="$B_H2_DONE"; H3_DONE="$B_H3_DONE"; H4_DONE="$B_H4_DONE"; H5_DONE="$B_H5_DONE"
+    T1_DONE="$B_T1_DONE"; T2_DONE="$B_T2_DONE"; T3_DONE="$B_T3_DONE"; T4_DONE="$B_T4_DONE"; T5_DONE="$B_T5_DONE"; PH_DONE="$B_PH_DONE"
+  elif [ "$cur_h1" = "$A_H1_DONE" ] && [ "$cur_h2" = "$A_H2_DONE" ] && [ "$cur_h3" = "$A_H3_DONE" ] && [ "$cur_h4" = "$A_H4_DONE" ] && [ "$cur_h5" = "$H5_ORIG" ] && [ "$cur_ph" = "$A_PH_V6" ]; then
+    upgrade_mode="t5"
+    base_kind="stock-v6(0x26fc50)"
+    T1_OFF=3308320; T2_OFF=3308448; T3_OFF=3308480; T4_OFF=3308576; T5_OFF=3308640
+    H5_BYTES='\x40\xf8\x00\x14'
+    T5_BYTES='\xe9\x6f\x40\xb9\x3f\x11\x00\x71\x01\x03\x00\x54\xff\x02\x02\xf1\xc8\x02\x00\x54\xff\x06\x40\xf2\x81\x02\x00\x54\xff\x43\x02\xd1\xea\x03\x1f\xaa\x5f\x01\x17\xeb\xe2\x00\x00\x54\xab\x6a\x6a\xb8\x7f\x45\x00\x71\x80\x01\x00\x54\xeb\x6b\x2a\xb8\x4a\x11\x00\x91\xf9\xff\xff\x17\x2b\x02\x80\x52\xeb\x6b\x37\xb8\xe2\x03\x00\x91\xe3\x12\x00\x91\x1a\x06\x40\xf9\x40\x03\x3f\xd6\xff\x43\x02\x91\xac\x07\xff\x17\xff\x43\x02\x91\xe2\x03\x15\xaa\xe3\x03\x17\xaa\xa6\x07\xff\x17'
+    PH_BYTES='\xd4\xfc\x26\x00\x00\x00\x00\x00\xd4\xfc\x26\x00\x00\x00\x00\x00'
+    H1_DONE="$A_H1_DONE"; H2_DONE="$A_H2_DONE"; H3_DONE="$A_H3_DONE"; H4_DONE="$A_H4_DONE"; H5_DONE="$A_H5_DONE"
+    T1_DONE="$A_T1_DONE"; T2_DONE="$A_T2_DONE"; T3_DONE="$A_T3_DONE"; T4_DONE="$A_T4_DONE"; T5_DONE="$A_T5_DONE"; PH_DONE="$A_PH_DONE"
+  elif [ "$ENABLE_CHI_PATCH" = "t5_only" ]; then
+    echo "SKIP CHI T5 patch: unrecognized base (ph=$cur_ph h5=$cur_h5)"
+    return 0
+  elif [ "$cur_h1" = "$B_H1_DONE" ] && [ "$cur_h2" = "$B_H2_DONE" ] && [ "$cur_h3" = "$B_H3_DONE" ] && [ "$cur_h4" = "$H4_ORIG" ] && [ "$cur_h5" = "$H5_ORIG" ] && [ "$cur_ph" = "$B_PH_V5" ]; then
+    upgrade_mode="t4t5"
     base_kind="mfev-v5(0x26fcec)"
-    T1_OFF=3308576; T2_OFF=3308544; T3_OFF=3308704; T4_OFF=3308800
+    T1_OFF=3308576; T2_OFF=3308544; T3_OFF=3308704; T4_OFF=3308800; T5_OFF=3308864
     H4_BYTES='\xab\xdb\x00\x14'
+    H5_BYTES='\x78\xf8\x00\x14'
     T4_BYTES='\xbf\x4a\x00\xf1\xcb\x8a\xe4\x54\x8c\xe6\xe4\x54\xf6\x6f\x40\xb9\xdf\x12\x00\x71\x21\xe6\xe4\x54\xba\x00\x00\x10\x50\x24\xff\x17\x21\x00\x00\x00\xc0\x0c\x00\x00\x90\x09\x00\x00\x00\x00\x00\x00'
-    PH_BYTES='\x30\xfd\x26\x00\x00\x00\x00\x00\x30\xfd\x26\x00\x00\x00\x00\x00'
-    H1_DONE="$B_H1_DONE"; H2_DONE="$B_H2_DONE"; H3_DONE="$B_H3_DONE"; H4_DONE="$B_H4_DONE"
-    T1_DONE="$B_T1_DONE"; T2_DONE="$B_T2_DONE"; T3_DONE="$B_T3_DONE"; T4_DONE="$B_T4_DONE"; PH_DONE="$B_PH_DONE"
-  elif [ "$cur_h1" = "$A_H1_DONE" ] && [ "$cur_h2" = "$A_H2_DONE" ] && [ "$cur_h3" = "$A_H3_DONE" ] && [ "$cur_h4" = "$H4_ORIG" ] && [ "$cur_ph" = "$A_PH_V5" ]; then
-    upgrade_only=1
+    T5_BYTES='\xe9\x6f\x40\xb9\x3f\x11\x00\x71\x01\x03\x00\x54\xff\x02\x02\xf1\xc8\x02\x00\x54\xff\x06\x40\xf2\x81\x02\x00\x54\xff\x43\x02\xd1\xea\x03\x1f\xaa\x5f\x01\x17\xeb\xe2\x00\x00\x54\xab\x6a\x6a\xb8\x7f\x45\x00\x71\x80\x01\x00\x54\xeb\x6b\x2a\xb8\x4a\x11\x00\x91\xf9\xff\xff\x17\x2b\x02\x80\x52\xeb\x6b\x37\xb8\xe2\x03\x00\x91\xe3\x12\x00\x91\x1a\x06\x40\xf9\x40\x03\x3f\xd6\xff\x43\x02\x91\x74\x07\xff\x17\xff\x43\x02\x91\xe2\x03\x15\xaa\xe3\x03\x17\xaa\x6e\x07\xff\x17'
+    PH_BYTES='\xb4\xfd\x26\x00\x00\x00\x00\x00\xb4\xfd\x26\x00\x00\x00\x00\x00'
+    H1_DONE="$B_H1_DONE"; H2_DONE="$B_H2_DONE"; H3_DONE="$B_H3_DONE"; H4_DONE="$B_H4_DONE"; H5_DONE="$B_H5_DONE"
+    T1_DONE="$B_T1_DONE"; T2_DONE="$B_T2_DONE"; T3_DONE="$B_T3_DONE"; T4_DONE="$B_T4_DONE"; T5_DONE="$B_T5_DONE"; PH_DONE="$B_PH_DONE"
+  elif [ "$cur_h1" = "$A_H1_DONE" ] && [ "$cur_h2" = "$A_H2_DONE" ] && [ "$cur_h3" = "$A_H3_DONE" ] && [ "$cur_h4" = "$H4_ORIG" ] && [ "$cur_h5" = "$H5_ORIG" ] && [ "$cur_ph" = "$A_PH_V5" ]; then
+    upgrade_mode="t4t5"
     base_kind="stock-v5(0x26fc0c)"
-    T1_OFF=3308320; T2_OFF=3308448; T3_OFF=3308480; T4_OFF=3308576
+    T1_OFF=3308320; T2_OFF=3308448; T3_OFF=3308480; T4_OFF=3308576; T5_OFF=3308640
     H4_BYTES='\x73\xdb\x00\x14'
+    H5_BYTES='\x40\xf8\x00\x14'
     T4_BYTES='\xbf\x4a\x00\xf1\xcb\x91\xe4\x54\x8c\xed\xe4\x54\xf6\x6f\x40\xb9\xdf\x12\x00\x71\x21\xed\xe4\x54\xba\x00\x00\x10\x88\x24\xff\x17\x21\x00\x00\x00\xc0\x0c\x00\x00\x90\x09\x00\x00\x00\x00\x00\x00'
-    PH_BYTES='\x50\xfc\x26\x00\x00\x00\x00\x00\x50\xfc\x26\x00\x00\x00\x00\x00'
-    H1_DONE="$A_H1_DONE"; H2_DONE="$A_H2_DONE"; H3_DONE="$A_H3_DONE"; H4_DONE="$A_H4_DONE"
-    T1_DONE="$A_T1_DONE"; T2_DONE="$A_T2_DONE"; T3_DONE="$A_T3_DONE"; T4_DONE="$A_T4_DONE"; PH_DONE="$A_PH_DONE"
+    T5_BYTES='\xe9\x6f\x40\xb9\x3f\x11\x00\x71\x01\x03\x00\x54\xff\x02\x02\xf1\xc8\x02\x00\x54\xff\x06\x40\xf2\x81\x02\x00\x54\xff\x43\x02\xd1\xea\x03\x1f\xaa\x5f\x01\x17\xeb\xe2\x00\x00\x54\xab\x6a\x6a\xb8\x7f\x45\x00\x71\x80\x01\x00\x54\xeb\x6b\x2a\xb8\x4a\x11\x00\x91\xf9\xff\xff\x17\x2b\x02\x80\x52\xeb\x6b\x37\xb8\xe2\x03\x00\x91\xe3\x12\x00\x91\x1a\x06\x40\xf9\x40\x03\x3f\xd6\xff\x43\x02\x91\xac\x07\xff\x17\xff\x43\x02\x91\xe2\x03\x15\xaa\xe3\x03\x17\xaa\xa6\x07\xff\x17'
+    PH_BYTES='\xd4\xfc\x26\x00\x00\x00\x00\x00\xd4\xfc\x26\x00\x00\x00\x00\x00'
+    H1_DONE="$A_H1_DONE"; H2_DONE="$A_H2_DONE"; H3_DONE="$A_H3_DONE"; H4_DONE="$A_H4_DONE"; H5_DONE="$A_H5_DONE"
+    T1_DONE="$A_T1_DONE"; T2_DONE="$A_T2_DONE"; T3_DONE="$A_T3_DONE"; T4_DONE="$A_T4_DONE"; T5_DONE="$A_T5_DONE"; PH_DONE="$A_PH_DONE"
   else
-    if [ "$cur_h1" != "$H1_ORIG" ] || [ "$cur_h2" != "$H2_ORIG" ] || [ "$cur_h3" != "$H3_ORIG" ] || [ "$cur_h4" != "$H4_ORIG" ]; then
-      echo "SKIP CHI patch: signature mismatch (h1=$cur_h1 h2=$cur_h2 h3=$cur_h3 h4=$cur_h4 ph=$cur_ph)"
+    if [ "$cur_h1" != "$H1_ORIG" ] || [ "$cur_h2" != "$H2_ORIG" ] || [ "$cur_h3" != "$H3_ORIG" ] || [ "$cur_h4" != "$H4_ORIG" ] || [ "$cur_h5" != "$H5_ORIG" ]; then
+      echo "SKIP CHI patch: signature mismatch (h1=$cur_h1 h2=$cur_h2 h3=$cur_h3 h4=$cur_h4 h5=$cur_h5 ph=$cur_ph)"
       return 1
     fi
 
     case "$cur_ph" in
       "$PH_STOCK")
         base_kind="stock(0x26fb10)"
-        T1_OFF=3308320; T2_OFF=3308448; T3_OFF=3308480; T4_OFF=3308576
-        H1_BYTES='\x23\xc6\x00\x14'; H2_BYTES='\x76\xdb\x00\x14'; H3_BYTES='\xb3\x1d\x07\x14'; H4_BYTES='\x73\xdb\x00\x14'
+        T1_OFF=3308320; T2_OFF=3308448; T3_OFF=3308480; T4_OFF=3308576; T5_OFF=3308640
+        H1_BYTES='\x23\xc6\x00\x14'; H2_BYTES='\x76\xdb\x00\x14'; H3_BYTES='\xb3\x1d\x07\x14'; H4_BYTES='\x73\xdb\x00\x14'; H5_BYTES='\x40\xf8\x00\x14'
         T1_BYTES='\xf0\x6f\x40\xb9\x1f\x12\x00\x71\xe0\x00\x00\x54\x1f\x3a\x00\x71\xc1\x02\x00\x54\x3f\x73\x00\xf1\x23\x01\x00\x54\x10\x08\xa8\x52\x05\x00\x00\x14\x3f\x73\x00\xf1\xa3\x00\x00\x54\xf0\x24\x86\x52\x10\xf0\xa7\x72\xf0\x16\x00\xb9\xf0\x1a\x00\xb9\xe0\x2f\x40\xf9\xff\x43\x00\xd1\x90\x2e\x81\x52\x90\x45\xa0\x72\xf0\x03\x00\xb9\x01\x01\x80\x52\xe1\x00\xa0\x72\xe2\x03\x00\x91\x83\x00\x80\x52\xc0\x02\x3f\xd6\xff\x43\x00\x91\xe2\x03\x17\xaa\xc3\x39\xff\x17'
         T2_BYTES='\xff\x11\x00\x71\x60\x91\xe4\x54\xff\x39\x00\x71\x20\x91\xe4\x54\xff\x15\x00\x71\x86\x24\xff\x17'
         T3_BYTES='\x69\x07\x40\xb9\x3f\x05\x00\x71\xe1\x01\x00\x54\x69\xab\x42\x29\x0b\x98\x81\x52\x3f\x01\x0b\x6b\x61\x01\x00\x54\x8c\xe5\x80\x52\x5f\x01\x0c\x6b\x01\x01\x00\x54\x6d\x83\x04\xd1\xa9\xa9\x42\x29\x3f\x01\x0b\x6b\x81\x00\x00\x54\x0c\x32\x81\x52\x5f\x01\x0c\x6b\xbb\x01\x9b\x9a\xe0\x03\x1b\xaa\x3c\xe2\xf8\x17'
         T4_BYTES='\xbf\x4a\x00\xf1\xcb\x91\xe4\x54\x8c\xed\xe4\x54\xf6\x6f\x40\xb9\xdf\x12\x00\x71\x21\xed\xe4\x54\xba\x00\x00\x10\x88\x24\xff\x17\x21\x00\x00\x00\xc0\x0c\x00\x00\x90\x09\x00\x00\x00\x00\x00\x00'
-        PH_BYTES='\x50\xfc\x26\x00\x00\x00\x00\x00\x50\xfc\x26\x00\x00\x00\x00\x00'
-        H1_DONE="$A_H1_DONE"; H2_DONE="$A_H2_DONE"; H3_DONE="$A_H3_DONE"; H4_DONE="$A_H4_DONE"
-        T1_DONE="$A_T1_DONE"; T2_DONE="$A_T2_DONE"; T3_DONE="$A_T3_DONE"; T4_DONE="$A_T4_DONE"; PH_DONE="$A_PH_DONE"
+        T5_BYTES='\xe9\x6f\x40\xb9\x3f\x11\x00\x71\x01\x03\x00\x54\xff\x02\x02\xf1\xc8\x02\x00\x54\xff\x06\x40\xf2\x81\x02\x00\x54\xff\x43\x02\xd1\xea\x03\x1f\xaa\x5f\x01\x17\xeb\xe2\x00\x00\x54\xab\x6a\x6a\xb8\x7f\x45\x00\x71\x80\x01\x00\x54\xeb\x6b\x2a\xb8\x4a\x11\x00\x91\xf9\xff\xff\x17\x2b\x02\x80\x52\xeb\x6b\x37\xb8\xe2\x03\x00\x91\xe3\x12\x00\x91\x1a\x06\x40\xf9\x40\x03\x3f\xd6\xff\x43\x02\x91\xac\x07\xff\x17\xff\x43\x02\x91\xe2\x03\x15\xaa\xe3\x03\x17\xaa\xa6\x07\xff\x17'
+        PH_BYTES='\xd4\xfc\x26\x00\x00\x00\x00\x00\xd4\xfc\x26\x00\x00\x00\x00\x00'
+        H1_DONE="$A_H1_DONE"; H2_DONE="$A_H2_DONE"; H3_DONE="$A_H3_DONE"; H4_DONE="$A_H4_DONE"; H5_DONE="$A_H5_DONE"
+        T1_DONE="$A_T1_DONE"; T2_DONE="$A_T2_DONE"; T3_DONE="$A_T3_DONE"; T4_DONE="$A_T4_DONE"; T5_DONE="$A_T5_DONE"; PH_DONE="$A_PH_DONE"
         ;;
       "$PH_MFEV")
         base_kind="mfev(0x26fb84)"
-        T1_OFF=3308576; T2_OFF=3308544; T3_OFF=3308704; T4_OFF=3308800
-        H1_BYTES='\x63\xc6\x00\x14'; H2_BYTES='\x8e\xdb\x00\x14'; H3_BYTES='\xeb\x1d\x07\x14'; H4_BYTES='\xab\xdb\x00\x14'
+        T1_OFF=3308576; T2_OFF=3308544; T3_OFF=3308704; T4_OFF=3308800; T5_OFF=3308864
+        H1_BYTES='\x63\xc6\x00\x14'; H2_BYTES='\x8e\xdb\x00\x14'; H3_BYTES='\xeb\x1d\x07\x14'; H4_BYTES='\xab\xdb\x00\x14'; H5_BYTES='\x78\xf8\x00\x14'
         T1_BYTES='\xf0\x6f\x40\xb9\x1f\x12\x00\x71\xe0\x00\x00\x54\x1f\x3a\x00\x71\xc1\x02\x00\x54\x3f\x73\x00\xf1\x23\x01\x00\x54\x10\x08\xa8\x52\x05\x00\x00\x14\x3f\x73\x00\xf1\xa3\x00\x00\x54\xf0\x24\x86\x52\x10\xf0\xa7\x72\xf0\x16\x00\xb9\xf0\x1a\x00\xb9\xe0\x2f\x40\xf9\xff\x43\x00\xd1\x90\x2e\x81\x52\x90\x45\xa0\x72\xf0\x03\x00\xb9\x01\x01\x80\x52\xe1\x00\xa0\x72\xe2\x03\x00\x91\x83\x00\x80\x52\xc0\x02\x3f\xd6\xff\x43\x00\x91\xe2\x03\x17\xaa\x83\x39\xff\x17'
         T2_BYTES='\xff\x11\x00\x71\x60\x8e\xe4\x54\xff\x39\x00\x71\x20\x8e\xe4\x54\xff\x15\x00\x71\x6e\x24\xff\x17'
         T3_BYTES='\x69\x07\x40\xb9\x3f\x05\x00\x71\xe1\x01\x00\x54\x69\xab\x42\x29\x0b\x98\x81\x52\x3f\x01\x0b\x6b\x61\x01\x00\x54\x8c\xe5\x80\x52\x5f\x01\x0c\x6b\x01\x01\x00\x54\x6d\x83\x04\xd1\xa9\xa9\x42\x29\x3f\x01\x0b\x6b\x81\x00\x00\x54\x0c\x32\x81\x52\x5f\x01\x0c\x6b\xbb\x01\x9b\x9a\xe0\x03\x1b\xaa\x04\xe2\xf8\x17'
         T4_BYTES='\xbf\x4a\x00\xf1\xcb\x8a\xe4\x54\x8c\xe6\xe4\x54\xf6\x6f\x40\xb9\xdf\x12\x00\x71\x21\xe6\xe4\x54\xba\x00\x00\x10\x50\x24\xff\x17\x21\x00\x00\x00\xc0\x0c\x00\x00\x90\x09\x00\x00\x00\x00\x00\x00'
-        PH_BYTES='\x30\xfd\x26\x00\x00\x00\x00\x00\x30\xfd\x26\x00\x00\x00\x00\x00'
-        H1_DONE="$B_H1_DONE"; H2_DONE="$B_H2_DONE"; H3_DONE="$B_H3_DONE"; H4_DONE="$B_H4_DONE"
-        T1_DONE="$B_T1_DONE"; T2_DONE="$B_T2_DONE"; T3_DONE="$B_T3_DONE"; T4_DONE="$B_T4_DONE"; PH_DONE="$B_PH_DONE"
+        T5_BYTES='\xe9\x6f\x40\xb9\x3f\x11\x00\x71\x01\x03\x00\x54\xff\x02\x02\xf1\xc8\x02\x00\x54\xff\x06\x40\xf2\x81\x02\x00\x54\xff\x43\x02\xd1\xea\x03\x1f\xaa\x5f\x01\x17\xeb\xe2\x00\x00\x54\xab\x6a\x6a\xb8\x7f\x45\x00\x71\x80\x01\x00\x54\xeb\x6b\x2a\xb8\x4a\x11\x00\x91\xf9\xff\xff\x17\x2b\x02\x80\x52\xeb\x6b\x37\xb8\xe2\x03\x00\x91\xe3\x12\x00\x91\x1a\x06\x40\xf9\x40\x03\x3f\xd6\xff\x43\x02\x91\x74\x07\xff\x17\xff\x43\x02\x91\xe2\x03\x15\xaa\xe3\x03\x17\xaa\x6e\x07\xff\x17'
+        PH_BYTES='\xb4\xfd\x26\x00\x00\x00\x00\x00\xb4\xfd\x26\x00\x00\x00\x00\x00'
+        H1_DONE="$B_H1_DONE"; H2_DONE="$B_H2_DONE"; H3_DONE="$B_H3_DONE"; H4_DONE="$B_H4_DONE"; H5_DONE="$B_H5_DONE"
+        T1_DONE="$B_T1_DONE"; T2_DONE="$B_T2_DONE"; T3_DONE="$B_T3_DONE"; T4_DONE="$B_T4_DONE"; T5_DONE="$B_T5_DONE"; PH_DONE="$B_PH_DONE"
         ;;
       *) echo "SKIP CHI patch: unexpected PH[2] sizes ($cur_ph)"; return 1 ;;
     esac
   fi
 
   # Ensure target trampoline area is zeroed
-  if [ "$upgrade_only" = "1" ]; then
-    z4=$(hex_at "$CHI_DST" "$T4_OFF" 48)
-    case "$z4" in
-      *[!0]*) echo "SKIP CHI patch: T4 cave not zeroed"; return 1 ;;
-    esac
-  else
-    z1=$(hex_at "$CHI_DST" "$T1_OFF" 112)
-    z2=$(hex_at "$CHI_DST" "$T2_OFF" 24)
-    z3=$(hex_at "$CHI_DST" "$T3_OFF" 76)
-    z4=$(hex_at "$CHI_DST" "$T4_OFF" 48)
-    case "$z1$z2$z3$z4" in
-      *[!0]*) echo "SKIP CHI patch: trampoline cave not zeroed"; return 1 ;;
-    esac
-  fi
+  case "$upgrade_mode" in
+    t5)
+      z5=$(hex_at "$CHI_DST" "$T5_OFF" 116)
+      case "$z5" in *[!0]*) echo "SKIP CHI patch: T5 cave not zeroed"; return 1 ;; esac
+      ;;
+    t4t5)
+      z4=$(hex_at "$CHI_DST" "$T4_OFF" 48)
+      z5=$(hex_at "$CHI_DST" "$T5_OFF" 116)
+      case "$z4$z5" in *[!0]*) echo "SKIP CHI patch: T4/T5 cave not zeroed"; return 1 ;; esac
+      ;;
+    full)
+      z1=$(hex_at "$CHI_DST" "$T1_OFF" 112)
+      z2=$(hex_at "$CHI_DST" "$T2_OFF" 24)
+      z3=$(hex_at "$CHI_DST" "$T3_OFF" 76)
+      z4=$(hex_at "$CHI_DST" "$T4_OFF" 48)
+      z5=$(hex_at "$CHI_DST" "$T5_OFF" 116)
+      case "$z1$z2$z3$z4$z5" in *[!0]*) echo "SKIP CHI patch: trampoline cave not zeroed"; return 1 ;; esac
+      ;;
+  esac
 
   # Prepare dedicated tmpfs inside PID 1 mount namespace and copy live CHI (preserves mfev if mounted).
   mkdir -p "$CHI_SAFE"
@@ -174,37 +251,53 @@ patch_and_bind_chi() {
   nsenter -t 1 -m -- cp -f "$CHI_DST" "$WORK_TMP" || { echo "CHI cp failed"; return 1; }
 
   # Apply hex-patch via PID 1 view of WORK_TMP, then atomically replace WORK.
-  if [ "$upgrade_only" = "1" ]; then
-    nsenter -t 1 -m -- sh -c "
-      printf '$H4_BYTES' | dd of='$WORK_TMP' bs=1 seek=3083860 count=4 conv=notrunc 2>/dev/null &&
-      printf '$T4_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T4_OFF count=48 conv=notrunc 2>/dev/null &&
-      printf '$PH_BYTES' | dd of='$WORK_TMP' bs=1 seek=208 count=16 conv=notrunc 2>/dev/null
-    " || { echo "CHI dd failed"; nsenter -t 1 -m -- rm -f "$WORK_TMP"; return 1; }
-  else
-    nsenter -t 1 -m -- sh -c "
-      printf '$H1_BYTES' | dd of='$WORK_TMP' bs=1 seek=3105428 count=4 conv=notrunc 2>/dev/null &&
-      printf '$H2_BYTES' | dd of='$WORK_TMP' bs=1 seek=3083720 count=4 conv=notrunc 2>/dev/null &&
-      printf '$H3_BYTES' | dd of='$WORK_TMP' bs=1 seek=1443060 count=4 conv=notrunc 2>/dev/null &&
-      printf '$H4_BYTES' | dd of='$WORK_TMP' bs=1 seek=3083860 count=4 conv=notrunc 2>/dev/null &&
-      printf '$T1_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T1_OFF count=112 conv=notrunc 2>/dev/null &&
-      printf '$T2_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T2_OFF count=24 conv=notrunc 2>/dev/null &&
-      printf '$T3_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T3_OFF count=76 conv=notrunc 2>/dev/null &&
-      printf '$T4_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T4_OFF count=48 conv=notrunc 2>/dev/null &&
-      printf '$PH_BYTES' | dd of='$WORK_TMP' bs=1 seek=208 count=16 conv=notrunc 2>/dev/null
-    " || { echo "CHI dd failed"; nsenter -t 1 -m -- rm -f "$WORK_TMP"; return 1; }
-  fi
+  case "$upgrade_mode" in
+    t5)
+      nsenter -t 1 -m -- sh -c "
+        printf '$H5_BYTES' | dd of='$WORK_TMP' bs=1 seek=3054432 count=4 conv=notrunc 2>/dev/null &&
+        printf '$T5_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T5_OFF count=116 conv=notrunc 2>/dev/null &&
+        printf '$PH_BYTES' | dd of='$WORK_TMP' bs=1 seek=208 count=16 conv=notrunc 2>/dev/null
+      " || { echo "CHI dd failed"; nsenter -t 1 -m -- rm -f "$WORK_TMP"; return 1; }
+      ;;
+    t4t5)
+      nsenter -t 1 -m -- sh -c "
+        printf '$H4_BYTES' | dd of='$WORK_TMP' bs=1 seek=3083860 count=4 conv=notrunc 2>/dev/null &&
+        printf '$H5_BYTES' | dd of='$WORK_TMP' bs=1 seek=3054432 count=4 conv=notrunc 2>/dev/null &&
+        printf '$T4_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T4_OFF count=48 conv=notrunc 2>/dev/null &&
+        printf '$T5_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T5_OFF count=116 conv=notrunc 2>/dev/null &&
+        printf '$PH_BYTES' | dd of='$WORK_TMP' bs=1 seek=208 count=16 conv=notrunc 2>/dev/null
+      " || { echo "CHI dd failed"; nsenter -t 1 -m -- rm -f "$WORK_TMP"; return 1; }
+      ;;
+    full)
+      nsenter -t 1 -m -- sh -c "
+        printf '$H1_BYTES' | dd of='$WORK_TMP' bs=1 seek=3105428 count=4 conv=notrunc 2>/dev/null &&
+        printf '$H2_BYTES' | dd of='$WORK_TMP' bs=1 seek=3083720 count=4 conv=notrunc 2>/dev/null &&
+        printf '$H3_BYTES' | dd of='$WORK_TMP' bs=1 seek=1443060 count=4 conv=notrunc 2>/dev/null &&
+        printf '$H4_BYTES' | dd of='$WORK_TMP' bs=1 seek=3083860 count=4 conv=notrunc 2>/dev/null &&
+        printf '$H5_BYTES' | dd of='$WORK_TMP' bs=1 seek=3054432 count=4 conv=notrunc 2>/dev/null &&
+        printf '$T1_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T1_OFF count=112 conv=notrunc 2>/dev/null &&
+        printf '$T2_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T2_OFF count=24 conv=notrunc 2>/dev/null &&
+        printf '$T3_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T3_OFF count=76 conv=notrunc 2>/dev/null &&
+        printf '$T4_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T4_OFF count=48 conv=notrunc 2>/dev/null &&
+        printf '$T5_BYTES' | dd of='$WORK_TMP' bs=1 seek=$T5_OFF count=116 conv=notrunc 2>/dev/null &&
+        printf '$PH_BYTES' | dd of='$WORK_TMP' bs=1 seek=208 count=16 conv=notrunc 2>/dev/null
+      " || { echo "CHI dd failed"; nsenter -t 1 -m -- rm -f "$WORK_TMP"; return 1; }
+      ;;
+  esac
 
   v_h1=$(hex_at "$WORK_TMP" 3105424 16)
   v_h2=$(hex_at "$WORK_TMP" 3083716 16)
   v_h3=$(hex_at "$WORK_TMP" 1443056 12)
   v_h4=$(hex_at "$WORK_TMP" 3083856 12)
+  v_h5=$(hex_at "$WORK_TMP" 3054424 20)
   v_t1=$(hex_at "$WORK_TMP" "$T1_OFF" 112)
   v_t2=$(hex_at "$WORK_TMP" "$T2_OFF" 24)
   v_t3=$(hex_at "$WORK_TMP" "$T3_OFF" 76)
   v_t4=$(hex_at "$WORK_TMP" "$T4_OFF" 48)
+  v_t5=$(hex_at "$WORK_TMP" "$T5_OFF" 116)
   v_ph=$(hex_at "$WORK_TMP" 208 16)
-  if [ "$v_h1" != "$H1_DONE" ] || [ "$v_h2" != "$H2_DONE" ] || [ "$v_h3" != "$H3_DONE" ] || [ "$v_h4" != "$H4_DONE" ] || [ "$v_t1" != "$T1_DONE" ] || [ "$v_t2" != "$T2_DONE" ] || [ "$v_t3" != "$T3_DONE" ] || [ "$v_t4" != "$T4_DONE" ] || [ "$v_ph" != "$PH_DONE" ]; then
-    echo "CHI verify failed (h1=$v_h1 h2=$v_h2 h3=$v_h3 h4=$v_h4 ph=$v_ph)"
+  if [ "$v_h1" != "$H1_DONE" ] || [ "$v_h2" != "$H2_DONE" ] || [ "$v_h3" != "$H3_DONE" ] || [ "$v_h4" != "$H4_DONE" ] || [ "$v_h5" != "$H5_DONE" ] || [ "$v_t1" != "$T1_DONE" ] || [ "$v_t2" != "$T2_DONE" ] || [ "$v_t3" != "$T3_DONE" ] || [ "$v_t4" != "$T4_DONE" ] || [ "$v_t5" != "$T5_DONE" ] || [ "$v_ph" != "$PH_DONE" ]; then
+    echo "CHI verify failed (h1=$v_h1 h2=$v_h2 h3=$v_h3 h4=$v_h4 h5=$v_h5 ph=$v_ph)"
     nsenter -t 1 -m -- rm -f "$WORK_TMP"
     return 1
   fi
@@ -217,7 +310,7 @@ patch_and_bind_chi() {
     (mount -o remount,bind,ro '$CHI_DST' 2>/dev/null || true)
   " || { echo "CHI bind failed"; return 1; }
 
-  echo "CHI patched OK (v6) from $base_kind sha=$(nsenter -t 1 -m -- sha256sum "$CHI_DST" | awk '{print $1}')"
+  echo "CHI patched OK (v7, $upgrade_mode) from $base_kind sha=$(nsenter -t 1 -m -- sha256sum "$CHI_DST" | awk '{print $1}')"
   RESTART_CAM=1
 }
 
@@ -305,10 +398,10 @@ patch_and_bind_livefocus() {
     "" "" ""
 }
 
-if [ "$ENABLE_CHI_PATCH" = "1" ]; then
+if [ "$ENABLE_CHI_PATCH" = "1" ] || [ "$ENABLE_CHI_PATCH" = "t5_only" ]; then
   patch_and_bind_chi
 else
-  echo "CHI patch skipped (extras-only build for Raito ROM 1.0.3+)"
+  echo "CHI patch skipped (ENABLE_CHI_PATCH=$ENABLE_CHI_PATCH)"
 fi
 
 patch_and_bind_livefocus

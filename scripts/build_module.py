@@ -51,7 +51,7 @@ def transform_raito103(arc: str, raw: bytes, ver: str) -> bytes:
         text = re.sub(r"^version=.*$", f"version={ver}-raito103", text, flags=re.M)
         text = re.sub(
             r"^description=.*$",
-            "description=Companion extras for Raito ROM 1.0.3+ (r8q): Portrait Photo 3x R8Param 3264x2448 fix (preview + capture), plus the 121 camera-feature.xml flags not already baked into the ROM (120 active without libvdis_interface.so), including upscaled 8K24 (Video & Pro Video), Focus Peaking, LOG, Video Zoom Rocker, Pro WB Tint/AE Priority, Auto Framing, Motion Photo extras, Camera Assistant unlocks, Dual Recording in Video, Watermark, and optional Horizon Lock + LOG/VDIS P010 bypass (src/hlock_v10.c). Skips CHI hex-patch.",
+            "description=Companion extras for Raito ROM 1.0.3+ (r8q): Portrait Video 3x effects fix (CHI v7 / T5, VIDEO_BOKEH=17 on Cam 52; skips once merged into ROM), Portrait Photo 3x R8Param 3264x2448 fix (preview + capture), plus the 121 camera-feature.xml flags not already baked into the ROM (120 active without libvdis_interface.so), including upscaled 8K24 (Video & Pro Video), Focus Peaking, LOG, Video Zoom Rocker, Pro WB Tint/AE Priority, Auto Framing, Motion Photo extras, Camera Assistant unlocks, Dual Recording in Video, Watermark, and optional Horizon Lock + LOG/VDIS P010 bypass (src/hlock_v10.c).",
             text,
             flags=re.M,
         )
@@ -60,7 +60,7 @@ def transform_raito103(arc: str, raw: bytes, ver: str) -> bytes:
         text = raw.decode("utf-8")
         if "ENABLE_CHI_PATCH=1" not in text:
             raise RuntimeError("Expected ENABLE_CHI_PATCH=1 in module/service.sh")
-        return text.replace("ENABLE_CHI_PATCH=1", "ENABLE_CHI_PATCH=0", 1).encode("utf-8")
+        return text.replace("ENABLE_CHI_PATCH=1", "ENABLE_CHI_PATCH=t5_only", 1).encode("utf-8")
     if arc == "files/extra_features.xml":
         lines = []
         for line in raw.decode("utf-8").splitlines(True):

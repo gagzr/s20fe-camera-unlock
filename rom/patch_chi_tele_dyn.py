@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Patch vendor com.qti.chi.override.so for r8q multi-camera unlocks (v6).
+"""Patch vendor com.qti.chi.override.so for r8q multi-camera unlocks (v7).
 
-On r8q (SM-G781B), applies four dynamic, offset-free patches for Stock Camera
+On r8q (SM-G781B), applies five dynamic, offset-free patches for Stock Camera
 17.x and Expert RAW 6.x:
 
 1. availableMinDigitalZoomList + ANDROID_JPEG_MAX_SIZE (T1, 112 B):
@@ -33,10 +33,20 @@ On r8q (SM-G781B), applies four dynamic, offset-free patches for Stock Camera
      (33, 3264, 2448, 0) via the function's own std::vector<int>::push_back
      path, leaving Camera 0, 2, and 21 untouched.
 
+5. availableFeatures VIDEO_BOKEH unlock for Portrait Video 3x (T5, 116 B):
+   - Camera 52's samsung.android.control.availableFeatures (806e0027) omits
+     17 (AvailableFeature.VIDEO_BOKEH), causing BokehEffectController to drop
+     effect/strength updates on Portrait Video 3x (Glitch, Colour point,
+     Big circle, Blur strength).
+   - For ChiCameraType == 4 only, copies the int32 array onto an aligned
+     144-byte stack buffer (bounds-checked <= 0x80 bytes, 4-byte aligned,
+     duplicate-safe) and appends 17 before calling update_metadata.
+
 Uses dynamic RO cstring / ADRP+ADD / instruction-signature lookup (no fixed
-offsets), validates zero-padding, and composes cleanly when run after
+offsets), validates zero-padding, upgrades an existing v6-patched binary in
+place (applying T5 only), and composes cleanly when run after
 patch_chi_mfev.py (UN1CA / ROM build-time integration). Note: re-running
-patch_chi_mfev.py after v6 exceeds mfev's 256-byte tail window check.
+patch_chi_mfev.py after v7 exceeds mfev's 256-byte tail window check.
 
 Exit codes:
   0  patched (or already patched when --allow-already-patched is given)
@@ -54,9 +64,14 @@ import sys
 from pathlib import Path
 
 SECTION_NAME = b"samsung.android.scaler"
+SECTION_CONTROL = b"samsung.android.control"
 TAG_MIN_ZOOM = b"availableMinDigitalZoomList"
+TAG_AVAIL_FEATURES = b"availableFeatures"
 TAG_SPECIAL_SIZE = b"[OFFLINE_DBG][ID:%d] Special supported size(%dx%d -> %dx%d)"
 TAG_FIND_BEST_SENSOR_MODE = b"FindBestSensorMode"
+
+# AvailableFeature.VIDEO_BOKEH appended to Camera 52's availableFeatures (806e0027).
+VIDEO_BOKEH_FEATURE_ID = 17  # 0x11
 
 # Exact TotalSize used by CamX ProYuv2Jpeg_JPEG_Aggregator0 for Camera 52 4032x3024.
 TELE_JPEG_MAX_SIZE = 36440436  # 0x022C0974
@@ -125,6 +140,25 @@ HOOK4_PREV = (
 HOOK4_ORIG = 0xF1004ABF
 HOOK4_BODY_LDR = 0xB85F8354
 TRAMP4_SIZE = 48  # 8 insns (32 B) + 4 u32 literal (16 B)
+
+# Hook 5 signature (availableFeatures updateMetadata call):
+#   ldr  w1,  [sp, #0x150]
+#   ldr  x0,  [sp, #0x58]
+#   mov  x2,  x21           <-- replaced with `b tramp5`
+#   mov  x3,  x23
+#   ldr  x26, [x16, #0x8]
+#   blr  x26
+HOOK5_PREV = (
+    0xB94153E1,
+    0xF9402FE0,
+)
+HOOK5_ORIG = 0xAA1503E2
+HOOK5_ARG3 = 0xAA1703E3
+HOOK5_NEXT = (
+    0xF940061A,
+    0xD63F0340,
+)
+TRAMP5_SIZE = 116  # 29 * 4 bytes
 
 
 def enc_b(src: int, dst: int) -> int:
@@ -323,6 +357,48 @@ def make_tramp4_words(tramp_va: int, body_va: int, exit_va: int) -> list[int]:
     ]
 
 
+def make_tramp5_words(tramp_va: int, hook5_va: int) -> list[int]:
+    loop_va = tramp_va + 0x24
+    append_va = tramp_va + 0x44
+    pop_pass_va = tramp_va + 0x64
+    pass_va = tramp_va + 0x68
+    return [
+        0xB9406FE9,                                    # 00: ldr  w9, [sp, #0x6c]  (ChiCameraType)
+        0x7100113F,                                    # 04: cmp  w9, #4           (CAM_REAR_TELE)
+        enc_bcond(tramp_va + 0x08, pass_va, 0x1),      # 08: b.ne pass
+        0xF10202FF,                                    # 0c: cmp  x23, #0x80       (<= 32 int32s)
+        enc_bcond(tramp_va + 0x10, pass_va, 0x8),      # 10: b.hi pass
+        0xF24006FF,                                    # 14: tst  x23, #3          (4-byte aligned)
+        enc_bcond(tramp_va + 0x18, pass_va, 0x1),      # 18: b.ne pass
+        0xD10243FF,                                    # 1c: sub  sp, sp, #0x90
+        0xAA1F03EA,                                    # 20: mov  x10, xzr
+        # loop:
+        0xEB17015F,                                    # 24: cmp  x10, x23
+        enc_bcond(tramp_va + 0x28, append_va, 0x2),    # 28: b.hs append
+        0xB86A6AAB,                                    # 2c: ldr  w11, [x21, x10]
+        0x7100457F,                                    # 30: cmp  w11, #0x11       (VIDEO_BOKEH)
+        enc_bcond(tramp_va + 0x34, pop_pass_va, 0x0),  # 34: b.eq pop_pass
+        0xB82A6BEB,                                    # 38: str  w11, [sp, x10]
+        0x9100114A,                                    # 3c: add  x10, x10, #4
+        enc_b(tramp_va + 0x40, loop_va),               # 40: b    loop
+        # append:
+        0x5280000B | (VIDEO_BOKEH_FEATURE_ID << 5),    # 44: mov  w11, #0x11
+        0xB8376BEB,                                    # 48: str  w11, [sp, x23]
+        0x910003E2,                                    # 4c: mov  x2, sp
+        0x910012E3,                                    # 50: add  x3, x23, #4
+        HOOK5_NEXT[0],                                 # 54: ldr  x26, [x16, #8]
+        HOOK5_NEXT[1],                                 # 58: blr  x26
+        0x910243FF,                                    # 5c: add  sp, sp, #0x90
+        enc_b(tramp_va + 0x60, hook5_va + 0x10),       # 60: b    hook5_va + 0x10 (mov w27, w0)
+        # pop_pass:
+        0x910243FF,                                    # 64: add  sp, sp, #0x90
+        # pass:
+        HOOK5_ORIG,                                    # 68: mov  x2, x21
+        HOOK5_ARG3,                                    # 6c: mov  x3, x23
+        enc_b(tramp_va + 0x70, hook5_va + 0x08),       # 70: b    hook5_va + 0x08 (ldr x26, [x16, #8])
+    ]
+
+
 def patch_elf(data: bytearray) -> tuple[str, dict[str, int]]:
     if len(data) < 64 or data[:4] != b"\x7fELF":
         raise ValueError("not an ELF file")
@@ -366,7 +442,9 @@ def patch_elf(data: bytearray) -> tuple[str, dict[str, int]]:
         raise ValueError("RX segment offset/size not aligned")
 
     sec_va = find_unique_cstring_va(data, ro_off, ro_va, ro_fs, SECTION_NAME)
+    ctl_va = find_unique_cstring_va(data, ro_off, ro_va, ro_fs, SECTION_CONTROL)
     tag_va = find_unique_cstring_va(data, ro_off, ro_va, ro_fs, TAG_MIN_ZOOM)
+    feat_va = find_unique_cstring_va(data, ro_off, ro_va, ro_fs, TAG_AVAIL_FEATURES)
     spec_va = find_unique_cstring_va(data, ro_off, ro_va, ro_fs, TAG_SPECIAL_SIZE)
     fbsm_va = find_unique_cstring_va(data, ro_off, ro_va, ro_fs, TAG_FIND_BEST_SENSOR_MODE)
 
@@ -461,27 +539,93 @@ def patch_elf(data: bytearray) -> tuple[str, dict[str, int]]:
                     if bytes(data[tgt_off : tgt_off + TRAMP4_SIZE]) == expected:
                         h4_already += 1
 
+    # Locate Hook 5 (availableFeatures VIDEO_BOKEH=17 append for ChiCameraType == 4)
+    h5_matches = []
+    h5_already = 0
+    for n in range(2, len(tx_words) - 3):
+        if (
+            tx_words[n - 2 : n] != HOOK5_PREV
+            or tx_words[n + 1] != HOOK5_ARG3
+            or tx_words[n + 2 : n + 4] != HOOK5_NEXT
+        ):
+            continue
+        if not (
+            has_adrp_add_ref(tx_words, tx_va, n - 24, n, ctl_va, 0)
+            and has_adrp_add_ref(tx_words, tx_va, n - 24, n, feat_va, 1)
+        ):
+            continue
+        w = tx_words[n]
+        hook_va = tx_va + n * 4
+        if w == HOOK5_ORIG:
+            h5_matches.append(n * 4)
+        else:
+            tgt = decode_b_target(hook_va, w)
+            if tgt is not None and tx_va <= tgt <= tx_va + tx_fs - TRAMP5_SIZE:
+                tgt_off = tx_off + (tgt - tx_va)
+                expected = struct.pack(f"<{TRAMP5_SIZE // 4}I", *make_tramp5_words(tgt, hook_va))
+                if bytes(data[tgt_off : tgt_off + TRAMP5_SIZE]) == expected:
+                    h5_already += 1
+
     h2_already = len(h2_already_idxs)
     if (
         h1_already == 1
         and h2_already == 1
         and h3_already == 1
         and h4_already == 1
-        and not (h1_matches or h2_matches or h3_matches or h4_matches)
+        and h5_already == 1
+        and not (h1_matches or h2_matches or h3_matches or h4_matches or h5_matches)
     ):
         return "already_patched", {}
+
+    upgrade_v6 = (
+        h1_already == 1
+        and h2_already == 1
+        and h3_already == 1
+        and h4_already == 1
+        and h5_already == 0
+        and not (h1_matches or h2_matches or h3_matches or h4_matches)
+        and len(h5_matches) == 1
+    )
+    if upgrade_v6:
+        h5_off = tx_off + h5_matches[0]
+        h5_va = tx_va + h5_matches[0]
+        align16 = ((tx_off + tx_fs + 15) // 16) * 16
+        tramp5_off = align16 + 16 if align16 + 16 + TRAMP5_SIZE <= next_off else align16
+        total_end = tramp5_off + TRAMP5_SIZE
+        if total_end > next_off:
+            raise ValueError("insufficient zero-padding space in RX PT_LOAD tail")
+        if any(data[tramp5_off:total_end]):
+            raise ValueError("RX PT_LOAD tail trampoline area is not zeroed")
+        tramp5_va = tx_va + (tramp5_off - tx_off)
+        new_tx_sz = total_end - tx_off
+        t5_words = make_tramp5_words(tramp5_va, h5_va)
+        assert len(t5_words) * 4 == TRAMP5_SIZE
+        struct.pack_into("<I", data, h5_off, enc_b(h5_va, tramp5_va))
+        struct.pack_into(f"<{len(t5_words)}I", data, tramp5_off, *t5_words)
+        phsz_off = e_phoff + tx_idx * e_phentsize + 32
+        struct.pack_into("<QQ", data, phsz_off, new_tx_sz, new_tx_sz)
+        return "patched_v6_to_v7", {
+            "h5": h5_off,
+            "t5": tramp5_off,
+            "ctl": ctl_va,
+            "feat": feat_va,
+            "new_tx_sz": new_tx_sz,
+        }
+
     if (
         len(h1_matches) != 1
         or len(h2_matches) != 1
         or len(h3_matches) != 1
         or len(h4_matches) != 1
+        or len(h5_matches) != 1
     ):
         raise ValueError(
             f"unexpected hook counts: "
             f"h1={len(h1_matches)}(already={h1_already}) "
             f"h2={len(h2_matches)}(already={h2_already}) "
             f"h3={len(h3_matches)}(already={h3_already}) "
-            f"h4={len(h4_matches)}(already={h4_already})"
+            f"h4={len(h4_matches)}(already={h4_already}) "
+            f"h5={len(h5_matches)}(already={h5_already})"
         )
 
     h1_off = tx_off + h1_matches[0]
@@ -493,14 +637,18 @@ def patch_elf(data: bytearray) -> tuple[str, dict[str, int]]:
     h4_rel, h4_body_va, h4_exit_va = h4_matches[0]
     h4_off = tx_off + h4_rel
     h4_va = tx_va + h4_rel
+    h5_off = tx_off + h5_matches[0]
+    h5_va = tx_va + h5_matches[0]
 
     align16 = ((tx_off + tx_fs + 15) // 16) * 16
-    total_need = TRAMP1_SIZE + 16 + TRAMP2_SIZE + 16 + TRAMP3_SIZE + 16 + TRAMP4_SIZE
+    total_need = TRAMP1_SIZE + 16 + TRAMP2_SIZE + 16 + TRAMP3_SIZE + 16 + TRAMP4_SIZE + 16 + TRAMP5_SIZE
     tramp1_off = align16 + 16 if align16 + 16 + total_need <= next_off else align16
     tramp2_off = ((tramp1_off + TRAMP1_SIZE + 15) // 16) * 16
     tramp3_off = ((tramp2_off + TRAMP2_SIZE + 15) // 16) * 16
     tramp4_off = ((tramp3_off + TRAMP3_SIZE + 15) // 16) * 16
-    total_end = tramp4_off + TRAMP4_SIZE
+    tramp5_align = ((tramp4_off + TRAMP4_SIZE + 15) // 16) * 16
+    tramp5_off = tramp5_align + 16 if tramp5_align + 16 + TRAMP5_SIZE <= next_off else tramp5_align
+    total_end = tramp5_off + TRAMP5_SIZE
     if total_end > next_off:
         raise ValueError("insufficient zero-padding space in RX PT_LOAD tail")
     if any(data[tramp1_off:total_end]):
@@ -510,25 +658,30 @@ def patch_elf(data: bytearray) -> tuple[str, dict[str, int]]:
     tramp2_va = tx_va + (tramp2_off - tx_off)
     tramp3_va = tx_va + (tramp3_off - tx_off)
     tramp4_va = tx_va + (tramp4_off - tx_off)
+    tramp5_va = tx_va + (tramp5_off - tx_off)
     new_tx_sz = total_end - tx_off
 
     t1_words = make_tramp1_words(tramp1_va, h1_va + 4)
     t2_words = make_tramp2_words(tramp2_va, h2_va)
     t3_words = make_tramp3_words(tramp3_va, h3_va + 4)
     t4_words = make_tramp4_words(tramp4_va, h4_body_va, h4_exit_va)
+    t5_words = make_tramp5_words(tramp5_va, h5_va)
     assert len(t1_words) * 4 == TRAMP1_SIZE
     assert len(t2_words) * 4 == TRAMP2_SIZE
     assert len(t3_words) * 4 == TRAMP3_SIZE
     assert len(t4_words) * 4 == TRAMP4_SIZE
+    assert len(t5_words) * 4 == TRAMP5_SIZE
 
     struct.pack_into("<I", data, h1_off, enc_b(h1_va, tramp1_va))
     struct.pack_into("<I", data, h2_off, enc_b(h2_va, tramp2_va))
     struct.pack_into("<I", data, h3_off, enc_b(h3_va, tramp3_va))
     struct.pack_into("<I", data, h4_off, enc_b(h4_va, tramp4_va))
+    struct.pack_into("<I", data, h5_off, enc_b(h5_va, tramp5_va))
     struct.pack_into(f"<{len(t1_words)}I", data, tramp1_off, *t1_words)
     struct.pack_into(f"<{len(t2_words)}I", data, tramp2_off, *t2_words)
     struct.pack_into(f"<{len(t3_words)}I", data, tramp3_off, *t3_words)
     struct.pack_into(f"<{len(t4_words)}I", data, tramp4_off, *t4_words)
+    struct.pack_into(f"<{len(t5_words)}I", data, tramp5_off, *t5_words)
 
     phsz_off = e_phoff + tx_idx * e_phentsize + 32
     struct.pack_into("<QQ", data, phsz_off, new_tx_sz, new_tx_sz)
@@ -542,8 +695,12 @@ def patch_elf(data: bytearray) -> tuple[str, dict[str, int]]:
         "t3": tramp3_off,
         "h4": h4_off,
         "t4": tramp4_off,
+        "h5": h5_off,
+        "t5": tramp5_off,
         "sec": sec_va,
+        "ctl": ctl_va,
         "tag": tag_va,
+        "feat": feat_va,
         "spec": spec_va,
         "fbsm": fbsm_va,
         "new_tx_sz": new_tx_sz,
@@ -582,13 +739,23 @@ def main() -> int:
     os.replace(tmp, args.target)
 
     sha = hashlib.sha256(data).hexdigest()
+    if status == "patched_v6_to_v7":
+        print(
+            f"Upgraded r8q CHI v6->v7 in {args.target}: "
+            f"h5=0x{info['h5']:x}->0x{info['t5']:x} "
+            f"ctl=0x{info['ctl']:x} feat=0x{info['feat']:x} "
+            f"new_tx_sz=0x{info['new_tx_sz']:x} sha256={sha}"
+        )
+        return 0
     print(
-        f"Patched r8q CHI v6 in {args.target}: "
+        f"Patched r8q CHI v7 in {args.target}: "
         f"h1=0x{info['h1']:x}->0x{info['t1']:x} "
         f"h2=0x{info['h2']:x}->0x{info['t2']:x} "
         f"h3=0x{info['h3']:x}->0x{info['t3']:x} "
         f"h4=0x{info['h4']:x}->0x{info['t4']:x} "
-        f"sec=0x{info['sec']:x} tag=0x{info['tag']:x} spec=0x{info['spec']:x} fbsm=0x{info['fbsm']:x} "
+        f"h5=0x{info['h5']:x}->0x{info['t5']:x} "
+        f"sec=0x{info['sec']:x} ctl=0x{info['ctl']:x} tag=0x{info['tag']:x} "
+        f"feat=0x{info['feat']:x} spec=0x{info['spec']:x} fbsm=0x{info['fbsm']:x} "
         f"new_tx_sz=0x{info['new_tx_sz']:x} sha256={sha}"
     )
     return 0
