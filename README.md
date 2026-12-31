@@ -4,7 +4,7 @@ Unlocks hidden Stock Camera (`17.0.00.43`) and Camera Assistant (`5.0.00.7`) fea
 
 No APK mods, nothing on `/system` or `/vendor` is changed on disk, and no proprietary APKs or vendor `.so` files are bundled.
 
-> **On Raito ROM 1.0.3+?** Most core unlocks are already built in via [`s20fe-oneui9#8`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/8), [`#9`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/9), and [`s20fe-kernel#3`](https://github.com/YatogamiRaito/s20fe-kernel/pull/3). You only need this module for the extra software toggles or the optional Horizontal Lock.
+> **On Raito ROM 1.0.3+?** Most core unlocks are already built in via [`s20fe-oneui9#8`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/8), [`#9`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/9), and [`s20fe-kernel#3`](https://github.com/YatogamiRaito/s20fe-kernel/pull/3). Flash the `raito103` zip for the Portrait Photo `3×` (`R8Param` `3264×2448`) fix, Portrait Video `3×` (`CHI v7` / `T5`, `VIDEO_BOKEH = 17`) fix, extra software toggles (incl. upscaled `8K 24`), and optional Horizontal Lock — until open PRs [`#11`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/11), [`#12`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/12), and [`#13`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/13) are merged into the ROM.
 
 **Status:** v0.9.2, tested on Raito ROM 1.0.3 (One UI 9.0 / Android 17) with Vector v2.2.
 
@@ -16,9 +16,9 @@ No APK mods, nothing on `/system` or `/vendor` is changed on disk, and no propri
 | 4K120 (Video, Pro Video, Slow Motion) | 10-bit in Pro Video |
 | 1080p240 Slow Motion | 1/8 speed |
 | 1080p120 10-bit (Pro Video) | |
-| 3× telephoto in Pro and Pro Video | Also fixes Expert RAW telephoto; `S20FETeleFix` fixes native `3264×2448` JPEG, `0%` crop & `Telephoto 3.0×` caption |
+| 3× telephoto in Pro and Pro Video | Also fixes Expert RAW telephoto; optional `S20FETeleFix` fixes native `3264×2448` JPEG, `0%` crop & `Telephoto 3.0×` caption (upstream PR [`s20fe-oneui9#11`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/11)) |
 | Portrait Video 1× blur on non-face subjects | Blur effect only |
-| Portrait and Portrait Video 3× | Portrait Photo 3× bokeh fixed (`R8Param` `3264×2448`, `Ready`, `DualShot` SEF); Portrait Video 3× effects (`Blur` strength, `Big circle`, `Colour point`, `Glitch`) fixed natively via `CHI v7` / `T5` (`VIDEO_BOKEH = 17` on `Cam 52`) |
+| Portrait and Portrait Video 3× | Portrait Photo 3× bokeh fixed (`R8Param` `3264×2448`, `Ready`, `DualShot` SEF; upstream PR [`s20fe-oneui9#12`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/12)); Portrait Video 3× effects (`Blur` strength, `Big circle`, `Colour point`, `Glitch`) fixed natively via `CHI v7` / `T5` (`VIDEO_BOKEH = 17` on `Cam 52`; upstream PR [`s20fe-oneui9#13`](https://github.com/YatogamiRaito/s20fe-oneui9/pull/13)) |
 | Extra toggles | Focus peaking, LOG, Motion Photo, Auto Framing, Dual Recording, Watermark and more |
 | Camera Assistant | Zoom shortcuts, lens switching, timer options, audio monitoring and more |
 | Horizontal Lock (optional) | Must be compiled yourself from `src/hlock_v10.c` |
@@ -67,8 +67,9 @@ No APK mods, nothing on `/system` or `/vendor` is changed on disk, and no propri
 
 1. Download a zip from [Releases](https://github.com/gagzr/s20fe-camera-unlock/releases), or build it:
    ```sh
-   python3 scripts/build_module.py
+   python3 scripts/build_module.py --variant both
    ```
+   *(Default builds `full` only; pass `--variant raito103` or `--variant both` for the Raito `1.0.3+` companion zip.)*
 2. Flash the zip that matches your ROM:
 
    | ROM | Zip |
@@ -100,7 +101,7 @@ Disable or uninstall `s20fe_camera` in your root manager, then reboot.
 
 - Cold boot of the `v0.9.2` zips (`full` and `raito103`; `service.sh` live `v6 → v7` patch and idempotency are verified, and `v0.9.1-raito103` was cold-boot verified)
 - Expert RAW telephoto `.dng` output and bright-light results
-- Pro telephoto video regression after the latest patch
+- Pro telephoto video recording regression specifically after `CHI v7` / `T5` (`Pro Video UHD 30 T` was verified in `v0.9` before `T5`)
 - Long 4K120 and 1080p240 sessions (heat, dropped frames)
 - `1920×824@120` (back/front) and front `1080p120` recording
 - Actual output of some added toggles (Auto Framing, Preview LUT, JPEG-R, Super Steady HDR10, DOF adapter, Anamorphic)
@@ -111,6 +112,8 @@ Disable or uninstall `s20fe_camera` in your root manager, then reboot.
 - [Feature matrix](docs/FEATURE_MATRIX.md): every flag, including excluded and hardware-blocked ones
 - [Changelog](CHANGELOG.md)
 - [`scripts/build_lsposed.py`](scripts/build_lsposed.py): zero-Gradle builder for `S20FETeleFix` (`lsposed/s20fe_tele_fix/`)
+- [`rom/patch_chi_tele_dyn.py`](rom/patch_chi_tele_dyn.py): dynamic, offset-free `com.qti.chi.override.so` patcher (`v7`: `T1–T5`, fresh + `v6 → v7` upgrade)
+- [`rom/patch_livefocus_r8_dyn.py`](rom/patch_livefocus_r8_dyn.py): dynamic, offset-free `liblivefocus_{preview,capture}_engine.so` `R8Param` `3264×2448` patcher
 
 ## Credits
 

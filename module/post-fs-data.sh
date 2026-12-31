@@ -1,12 +1,12 @@
 #!/system/bin/sh
-# s20fe_camera v0.6-test (Raito ROM One UI 9.0 / r8q)
+# s20fe_camera v0.9.2 (Raito ROM One UI 9.0 / r8q)
 # - Injects camera-feature.xml flags from files/extra_features.xml via
 #   SuSFS open_redirect (for Zygote-forked apps marked TIF_PROC_UMOUNTED) + bind mount
 # - Optionally bind-mounts files/libvdis_interface.so (built from src/hlock_v10.c)
 #   over /vendor/lib64/libvdis_interface.so and installs /data/vendor/camera/hlock.conf
 #   when present (skips Horizon Lock cleanly in pure-script builds)
-# - Note: com.qti.chi.override.so 3x Telephoto hex-patch runs in service.sh
-#   after all post-fs-data.sh scripts complete.
+# - Note: com.qti.chi.override.so (CHI v7: T1-T5) and liblivefocus_*_engine.so
+#   (R8Param 3264x2448) patches run in service.sh after all post-fs-data.sh scripts complete.
 # Leaves SamsungCamera.apk, floating_feature.xml, libcore2nativeutil, and libhwui untouched.
 umask 022
 export PATH=/data/adb/ksu/bin:$PATH
@@ -17,7 +17,7 @@ SAFE=/dev/s20fe_cam_safe
 
 mkdir -p "$STATE"
 exec > "$LOG" 2>&1
-echo "=== s20fe_camera v0.6-test post-fs-data $(date) ==="
+echo "=== s20fe_camera v0.9.2 post-fs-data $(date) ==="
 
 FAIL=0
 [ -f "$STATE/boot_fail" ] && FAIL=$(cat "$STATE/boot_fail" 2>/dev/null)
