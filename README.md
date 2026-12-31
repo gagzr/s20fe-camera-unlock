@@ -98,7 +98,7 @@ Disable or uninstall `s20fe_camera` in your root manager, then reboot.
 
 ## Not yet tested
 
-- Cold boot with `service.sh` (`v0.9.1`, including `R8Param` LiveFocus bind mounts)
+- Cold boot of the full `v0.9.1` zip with `CHI v6` (`v0.9.1-raito103` is cold-boot verified)
 - Expert RAW telephoto `.dng` output and bright-light results
 - Pro telephoto video regression after the latest patch
 - Long 4K120 and 1080p240 sessions (heat, dropped frames)
